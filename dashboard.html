@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="theme-color" content="#eaf6ff">
+    <title>Smart Laundry — Dashboard</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body class="dashboard-page">
+    <nav class="navbar" aria-label="Primary navigation">
+        <div class="nav-main">
+            <a class="brand" href="dashboard.html" aria-label="Smart Laundry home">
+                <span class="brand-mark" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none"><path d="M7 4.5h10M6 7.5h12v8.8A3.2 3.2 0 0 1 14.8 19H9.2A3.2 3.2 0 0 1 6 16.3V7.5Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M9 11.5c1.1 1.1 2.2 1.1 3.3 0s2.2-1.1 3.3 0" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+                </span>
+                <span class="brand-name">Smart Laundry</span>
+            </a>
+            <div class="nav-links">
+                <a class="nav-link active" href="dashboard.html">Dashboard</a>
+                <a class="nav-link" href="#machinesSection">Machines</a>
+                <a class="nav-link" href="booking.html?machine=M01">Book a slot</a>
+            </div>
+        </div>
+
+        <div class="profile">
+            <div class="profile-circle" aria-hidden="true">●</div>
+            <div class="profile-copy">
+                <div class="profile-name" id="studentName">Student</div>
+                <div class="profile-id" id="studentID">Student ID</div>
+            </div>
+            <button type="button" class="logout-button" id="logoutButton">Logout</button>
+        </div>
+    </nav>
+
+    <main class="container dashboard-main">
+        <section class="welcome-section" aria-labelledby="welcomeTitle">
+            <div>
+                <p class="small-heading">Student dashboard</p>
+                <h1 id="welcomeTitle">Welcome 👋</h1>
+                <p class="welcome-text">Manage your laundry bookings and check machine availability at a glance.</p>
+            </div>
+            <button type="button" class="primary-button" onclick="scrollToMachines()">Book Laundry</button>
+        </section>
+
+        <div class="maintenance-banner" role="note"><strong>Sunday care window</strong><span>Every Sunday is reserved for scheduled maintenance. Booking resumes Monday at 8:00 AM.</span></div>
+
+        <section class="summary-grid" aria-label="Laundry summary">
+            <div class="summary-card">
+                <div class="summary-icon available-icon" aria-hidden="true">●</div>
+                <div><p>Available Machines</p><h2 id="availableMachines">1</h2></div>
+            </div>
+            <div class="summary-card">
+                <div class="summary-icon token-icon" aria-hidden="true">#</div>
+                <div><p>Active Token</p><h2 id="activeToken">—</h2></div>
+            </div>
+            <div class="summary-card">
+                <div class="summary-icon time-icon" aria-hidden="true">◷</div>
+                <div><p>Estimated Wait</p><h2 id="waitTime">—</h2></div>
+            </div>
+            <div class="summary-card">
+                <div class="summary-icon booking-icon" aria-hidden="true">≡</div>
+                <div><p>Total Bookings</p><h2 id="totalBookings">0</h2></div>
+            </div>
+        </section>
+
+        <section id="machinesSection" aria-labelledby="machineHeading">
+            <div class="section-header">
+                <div>
+                    <p class="small-heading">Laundry machines</p>
+                    <h2 id="machineHeading">Machine availability</h2>
+                </div>
+            </div>
+
+            <div class="machine-grid">
+                <article class="machine-card">
+                    <div class="machine-top">
+                        <div class="machine-id">M01</div>
+                        <div class="machine-status status-available">Available</div>
+                    </div>
+                    <div class="machine-icon" aria-hidden="true">◉</div>
+                    <p class="machine-description">Washing Machine</p>
+                    <div class="machine-time">Ready to use</div>
+                    <button type="button" class="book-button" onclick="bookMachine('M01')">Book Machine</button>
+                </article>
+
+                <article class="machine-card">
+                    <div class="machine-top">
+                        <div class="machine-id">M02</div>
+                        <div class="machine-status status-running">Running</div>
+                    </div>
+                    <div class="machine-icon" aria-hidden="true">◉</div>
+                    <p class="machine-description">Washing Machine</p>
+                    <div class="machine-time">18 minutes remaining</div>
+                    <button type="button" class="book-button" disabled>Unavailable</button>
+                </article>
+
+                <article class="machine-card">
+                    <div class="machine-top">
+                        <div class="machine-id">M03</div>
+                        <div class="machine-status status-reserved">Reserved</div>
+                    </div>
+                    <div class="machine-icon" aria-hidden="true">◉</div>
+                    <p class="machine-description">Washing Machine</p>
+                    <div class="machine-time">Available in 10 minutes</div>
+                    <button type="button" class="book-button" disabled>Unavailable</button>
+                </article>
+            </div>
+        </section>
+
+        <section aria-labelledby="recentHeading">
+            <div class="section-header">
+                <div>
+                    <p class="small-heading">Activity</p>
+                    <h2 id="recentHeading">Recent booking</h2>
+                </div>
+            </div>
+            <div class="booking-box" id="bookingBox">
+                <div class="empty-booking">
+                    <div class="empty-icon" aria-hidden="true">≡</div>
+                    <h3>No bookings yet</h3>
+                    <p>Book a laundry slot to see your latest reservation here.</p>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <script src="app.js"></script>
+    <script>
+    const storedStudent = localStorage.getItem("loggedInStudent");
+    if (!storedStudent) window.location.href = "index.html";
+    const student = JSON.parse(storedStudent);
+
+    document.getElementById("studentName").textContent = student.name;
+    document.getElementById("studentID").textContent = student.studentID;
+    document.getElementById("welcomeTitle").textContent = `Welcome, ${student.name} 👋`;
+
+    function bookMachine(machineID) {
+        window.location.href = `booking.html?machine=${machineID}`;
+    }
+
+    function scrollToMachines() {
+        document.getElementById("machinesSection").scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+
+    const loadBookings = LaundryApp.getBookings;
+
+    function displayMachines() {
+        const machines = LaundryApp.getMachines();
+        document.getElementById("availableMachines").textContent = machines.filter(machine => machine.status === "Available").length;
+        document.querySelector(".machine-grid").innerHTML = machines.map(machine => {
+            const available = machine.status === "Available";
+            return `<article class="machine-card"><div class="machine-top"><div class="machine-id">${machine.id}</div><div class="machine-status ${LaundryApp.statusClass(machine.status)}">${machine.status}</div></div><div class="machine-icon" aria-hidden="true">◉</div><p class="machine-description">${machine.name || "Washing Machine"}</p><div class="machine-time">${machine.note || "Status updated by admin"}</div><button type="button" class="book-button" ${available ? `onclick="bookMachine('${machine.id}')"` : "disabled"}>${available ? "Book Machine" : machine.status}</button></article>`;
+        }).join("");
+    }
+
+    function displayBookings() {
+        const bookings = loadBookings();
+        const studentBookings = bookings.filter(booking => booking.studentID === student.studentID && booking.status === "Confirmed");
+        document.getElementById("totalBookings").textContent = studentBookings.length;
+
+        const activeBooking = localStorage.getItem("activeBooking");
+        if (activeBooking) {
+            const booking = JSON.parse(activeBooking);
+            if (booking.studentID === student.studentID) document.getElementById("activeToken").textContent = booking.bookingID;
+        }
+
+        const bookingBox = document.getElementById("bookingBox");
+        if (studentBookings.length === 0) return;
+
+        const latest = studentBookings[studentBookings.length - 1];
+        bookingBox.innerHTML = `
+            <div class="booking-detail">
+                <div class="booking-token">
+                    <span class="label">Booking token</span>
+                    <strong>${latest.bookingID}</strong>
+                </div>
+                <div class="booking-meta"><span class="label">Machine</span><span>${latest.machineID}</span></div>
+                <div class="booking-meta"><span class="label">Date</span><span>${latest.date}</span></div>
+                <div class="booking-meta"><span class="label">Time</span><span>${latest.time}</span></div>
+            </div>`;
+    }
+
+    document.getElementById("logoutButton").addEventListener("click", function () {
+        localStorage.removeItem("loggedInStudent");
+        window.location.href = "index.html";
+    });
+
+    displayMachines();
+    displayBookings();
+    </script>
+</body>
+</html>

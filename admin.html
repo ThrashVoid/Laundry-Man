@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#eaf6ff"><title>Smart Laundry — Admin</title><link rel="stylesheet" href="style.css">
+</head>
+<body class="dashboard-page admin-page">
+  <nav class="navbar" aria-label="Admin navigation"><div class="nav-main"><a class="brand" href="admin.html"><span class="brand-mark">◉</span><span class="brand-name">Smart Laundry</span></a><div class="nav-links"><a class="nav-link active" href="admin.html">Admin console</a><a class="nav-link" href="dashboard.html">Student view</a></div></div><button id="adminLogout" class="logout-button" type="button">Logout</button></nav>
+  <main class="container dashboard-main">
+    <section class="welcome-section"><div><p class="small-heading">Operations control</p><h1>Admin console</h1><p class="welcome-text">Manage the local demo data, machine availability and booking rules.</p></div><div class="admin-session" id="adminName">Administrator</div></section>
+    <section class="summary-grid" aria-label="Admin summary"><div class="summary-card"><div class="summary-icon available-icon">●</div><div><p>Students</p><h2 id="userCount">0</h2></div></div><div class="summary-card"><div class="summary-icon booking-icon">≡</div><div><p>Confirmed bookings</p><h2 id="bookingCount">0</h2></div></div><div class="summary-card"><div class="summary-icon available-icon">◉</div><div><p>Available machines</p><h2 id="machineCount">0</h2></div></div><div class="summary-card"><div class="summary-icon time-icon">◷</div><div><p>Booking window</p><h2 id="hoursCount">8–18</h2></div></div></section>
+    <section class="admin-grid">
+      <article class="admin-card"><div class="section-header"><div><p class="small-heading">Fleet</p><h2>Machines</h2></div><button class="small-action" id="addMachine" type="button">Add machine</button></div><div id="machineAdminList" class="admin-list"></div></article>
+      <article class="admin-card"><div class="section-header"><div><p class="small-heading">Booking policy</p><h2>System settings</h2></div></div><form id="settingsForm" class="settings-form"><label><input id="sundayMaintenance" type="checkbox"> Sunday scheduled maintenance</label><div class="settings-hours"><label>Open <input id="openingHour" type="number" min="0" max="23"></label><label>Close <input id="closingHour" type="number" min="1" max="24"></label></div><button class="small-action" type="submit">Save settings</button><p id="settingsMessage" class="message" aria-live="polite"></p></form><p class="admin-note">Slots are always one hour. The close hour is the end of the final bookable slot.</p></article>
+      <article class="admin-card admin-wide"><div class="section-header"><div><p class="small-heading">Reservations</p><h2>Bookings</h2></div><button class="small-action danger-action" id="clearCancelled" type="button">Remove cancelled</button></div><div id="bookingAdminList" class="admin-list"></div></article>
+      <article class="admin-card admin-wide"><div class="section-header"><div><p class="small-heading">Accounts</p><h2>Students</h2></div></div><div id="userAdminList" class="admin-list"></div></article>
+    </section>
+  </main>
+  <script src="app.js"></script><script>
+  const session = JSON.parse(localStorage.getItem('adminSession') || 'null');
+  if (!session || session.role !== 'admin') window.location.href = 'index.html';
+  document.getElementById('adminName').textContent = session.name;
+  const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
+  function render() {
+    const users = LaundryApp.getUsers(), machines = LaundryApp.getMachines(), bookings = LaundryApp.getBookings(), settings = LaundryApp.getSettings();
+    document.getElementById('userCount').textContent = users.length;
+    document.getElementById('bookingCount').textContent = bookings.filter(item => item.status === 'Confirmed').length;
+    document.getElementById('machineCount').textContent = machines.filter(item => item.status === 'Available').length;
+    document.getElementById('hoursCount').textContent = `${settings.openingHour}–${settings.closingHour}`;
+    document.getElementById('sundayMaintenance').checked = settings.sundayMaintenance;
+    document.getElementById('openingHour').value = settings.openingHour;
+    document.getElementById('closingHour').value = settings.closingHour;
+    document.getElementById('machineAdminList').innerHTML = machines.map((item, i) => `<div class="admin-row"><strong>${esc(item.id)}</strong><span>${esc(item.name)}</span><select aria-label="${esc(item.id)} status" onchange="setMachine(${i}, this.value)">${['Available','Running','Reserved','Maintenance'].map(status => `<option ${item.status === status ? 'selected' : ''}>${status}</option>`).join('')}</select><input aria-label="${esc(item.id)} note" value="${esc(item.note)}" onchange="setMachineNote(${i}, this.value)"><button class="icon-action" onclick="removeMachine(${i})" aria-label="Remove ${esc(item.id)}">×</button></div>`).join('') || '<p class="empty-admin">No machines configured.</p>';
+    document.getElementById('bookingAdminList').innerHTML = bookings.map((item, i) => `<div class="admin-row"><strong>${esc(item.bookingID)}</strong><span>${esc(item.studentName)} · ${esc(item.machineID)}</span><span>${esc(item.date)} · ${esc(item.time)}</span><span class="machine-status ${LaundryApp.statusClass(item.status)}">${esc(item.status)}</span>${item.status === 'Confirmed' ? `<button class="small-action" onclick="cancelBooking(${i})">Cancel</button>` : ''}</div>`).join('') || '<p class="empty-admin">No booking records yet.</p>';
+    document.getElementById('userAdminList').innerHTML = users.map((item, i) => `<div class="admin-row"><strong>${esc(item.studentID)}</strong><span>${esc(item.name)}</span><span>${esc(item.email || 'Demo account')}</span><button class="icon-action" onclick="removeUser(${i})" aria-label="Remove ${esc(item.name)}">×</button></div>`).join('');
+  }
+  function setMachine(index, status) { const list = LaundryApp.getMachines(); list[index].status = status; LaundryApp.saveMachines(list); render(); }
+  function setMachineNote(index, note) { const list = LaundryApp.getMachines(); list[index].note = note.trim() || 'Status updated by admin'; LaundryApp.saveMachines(list); render(); }
+  function removeMachine(index) { if (confirm('Remove this machine?')) { const list = LaundryApp.getMachines(); list.splice(index, 1); LaundryApp.saveMachines(list); render(); } }
+  function removeUser(index) { if (confirm('Remove this student account?')) { const list = LaundryApp.getUsers(); list.splice(index, 1); LaundryApp.saveUsers(list); render(); } }
+  function cancelBooking(index) { const list = LaundryApp.getBookings(); list[index].status = 'Cancelled'; LaundryApp.saveBookings(list); const active = JSON.parse(localStorage.getItem('activeBooking') || 'null'); if (active && active.bookingID === list[index].bookingID) localStorage.removeItem('activeBooking'); render(); }
+  document.getElementById('addMachine').onclick = () => { const id = prompt('Machine ID (for example M04)'); if (!id) return; const list = LaundryApp.getMachines(); if (list.some(item => item.id.toLowerCase() === id.trim().toLowerCase())) return alert('That machine ID already exists.'); list.push({id:id.trim().toUpperCase(), name:'Washing Machine', status:'Available', note:'Ready to use'}); LaundryApp.saveMachines(list); render(); };
+  document.getElementById('settingsForm').onsubmit = event => { event.preventDefault(); const openingHour = Number(document.getElementById('openingHour').value), closingHour = Number(document.getElementById('closingHour').value); const message = document.getElementById('settingsMessage'); if (!Number.isInteger(openingHour) || !Number.isInteger(closingHour) || openingHour < 0 || closingHour > 24 || closingHour <= openingHour) { message.textContent = 'Enter valid opening and closing hours.'; message.className = 'message error'; return; } LaundryApp.saveSettings({sundayMaintenance:document.getElementById('sundayMaintenance').checked, openingHour, closingHour}); message.textContent = 'Settings saved.'; message.className = 'message success'; render(); };
+  document.getElementById('clearCancelled').onclick = () => { const list = LaundryApp.getBookings().filter(item => item.status !== 'Cancelled'); LaundryApp.saveBookings(list); render(); };
+  document.getElementById('adminLogout').onclick = () => { localStorage.removeItem('adminSession'); window.location.href = 'index.html'; };
+  render();
+  </script>
+</body></html>

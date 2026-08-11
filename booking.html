@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="theme-color" content="#eaf6ff">
+    <title>Smart Laundry — Book a Slot</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body class="booking-page">
+    <nav class="navbar" aria-label="Primary navigation">
+        <div class="nav-main">
+            <a class="brand" href="dashboard.html" aria-label="Smart Laundry home">
+                <span class="brand-mark" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none"><path d="M7 4.5h10M6 7.5h12v8.8A3.2 3.2 0 0 1 14.8 19H9.2A3.2 3.2 0 0 1 6 16.3V7.5Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M9 11.5c1.1 1.1 2.2 1.1 3.3 0s2.2-1.1 3.3 0" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+                </span>
+                <span class="brand-name">Smart Laundry</span>
+            </a>
+            <div class="nav-links">
+                <a class="nav-link" href="dashboard.html">Dashboard</a>
+                <a class="nav-link active" href="booking.html?machine=M01">Book a slot</a>
+            </div>
+        </div>
+        <a class="nav-link" href="dashboard.html">Back to dashboard</a>
+    </nav>
+
+    <main class="booking-wrap">
+        <section class="booking-card" aria-labelledby="bookingTitle">
+            <button type="button" class="back-button" onclick="goBack()">← Back to Dashboard</button>
+
+            <div class="booking-head">
+                <div>
+                    <p class="small-heading">Reserve your machine</p>
+                    <h1 id="bookingTitle">Book laundry slot</h1>
+                    <p>Choose a weekday and an available one-hour slot. Sunday is reserved for scheduled maintenance.</p>
+                </div>
+                <div class="booking-icon-large" aria-hidden="true">◉</div>
+            </div>
+
+            <div class="booking-section">
+                <div class="machine-info">
+                    <div>
+                        <div class="machine-label">Selected machine</div>
+                        <div class="machine-name" id="machineName">M01</div>
+                    </div>
+                    <div class="machine-status status-available">Laundry</div>
+                </div>
+            </div>
+
+            <div class="booking-section nfc-link-panel" id="nfcLinkPanel" hidden>
+                <div class="booking-section-title">
+                    <div><label class="form-label">Student ID card required</label><p class="nfc-link-copy">Link your NFC student ID card to unlock slot booking.</p></div>
+                    <button type="button" class="nfc-button compact-nfc" id="linkBookingNfc">Link card</button>
+                </div>
+                <p id="bookingNfcStatus" class="nfc-status" aria-live="polite"></p>
+            </div>
+
+            <div class="booking-section">
+                <label class="form-label" for="bookingDate">Select date</label>
+                <input type="date" id="bookingDate" aria-label="Booking date">
+                <p id="maintenanceNotice" class="maintenance-notice" role="status" hidden>Scheduled maintenance: laundry is unavailable every Sunday. Please choose a Monday–Saturday date.</p>
+            </div>
+
+            <div class="booking-section">
+                <div class="booking-section-title">
+                    <label class="form-label" for="slotsContainer">Available time slots</label>
+                    <span class="available-count" id="availableCount">0 available</span>
+                </div>
+                <div class="slots" id="slotsContainer" role="listbox" aria-label="Available laundry time slots"></div>
+            </div>
+
+            <div class="confirm-area">
+                <button type="button" class="confirm-button" onclick="confirmBooking()">Confirm Booking</button>
+                <p id="bookingMessage" aria-live="polite"></p>
+            </div>
+        </section>
+    </main>
+
+<script src="app.js"></script>
+<script>
+const urlParams = new URLSearchParams(window.location.search);
+const machineID = urlParams.get("machine") || "M01";
+document.getElementById("machineName").textContent = machineID;
+const selectedMachine = LaundryApp.getMachines().find(machine => machine.id === machineID) || { status: "Maintenance" };
+if (!LaundryApp.getMachines().some(machine => machine.id === machineID)) window.location.href = "dashboard.html";
+
+const storedStudent = localStorage.getItem("loggedInStudent");
+if (!storedStudent) window.location.href = "index.html";
+let student = JSON.parse(storedStudent);
+const nfcLinkPanel = document.getElementById("nfcLinkPanel");
+const hasVerifiedCard = () => student.nfcExempt || student.nfcVerifiedHardware === true;
+if (!hasVerifiedCard()) nfcLinkPanel.hidden = false;
+
+document.getElementById("linkBookingNfc").addEventListener("click", function () {
+    const button = this;
+    const status = document.getElementById("bookingNfcStatus");
+    button.disabled = true;
+    button.textContent = "Connecting...";
+    status.textContent = "Connecting to the ID card reader...";
+    setTimeout(() => {
+        button.disabled = false;
+        button.textContent = "Link card";
+        status.textContent = "Reader connection failed — your card was not linked.";
+        status.style.color = "var(--danger)";
+        showReaderError();
+    }, 500);
+});
+
+const dateInput = document.getElementById("bookingDate");
+function getToday() {
+    const now = new Date();
+    const year = now.getFullYear();
+    const month = String(now.getMonth() + 1).padStart(2, "0");
+    const day = String(now.getDate()).padStart(2, "0");
+    return `${year}-${month}-${day}`;
+}
+dateInput.value = getToday();
+dateInput.min = getToday();
+
+const slotTimes = LaundryApp.slots();
+let selectedSlot = null;
+
+const getBookings = LaundryApp.getBookings;
+const saveBookings = LaundryApp.saveBookings;
+
+function isSlotBooked(date, machine, slot) {
+    const bookings = getBookings();
+    return bookings.some(booking => booking.date === date && booking.machineID === machine && booking.time === slot && booking.status === "Confirmed");
+}
+
+function displaySlots() {
+    const container = document.getElementById("slotsContainer");
+    container.innerHTML = "";
+    selectedSlot = null;
+    const selectedDate = dateInput.value;
+    let available = 0;
+    const sundayMaintenance = LaundryApp.getSettings().sundayMaintenance && LaundryApp.isSunday(selectedDate);
+    const machineUnavailable = selectedMachine.status !== "Available";
+    const maintenanceNotice = document.getElementById("maintenanceNotice");
+    maintenanceNotice.hidden = !(sundayMaintenance || machineUnavailable);
+    maintenanceNotice.textContent = machineUnavailable ? `${machineID} is currently ${selectedMachine.status.toLowerCase()}. Select another available machine.` : "Scheduled maintenance: laundry is unavailable every Sunday. Please choose a Monday–Saturday date.";
+
+    slotTimes.forEach(slotTime => {
+        const slot = document.createElement("button");
+        slot.type = "button";
+        slot.className = "slot";
+        slot.setAttribute("role", "option");
+        slot.textContent = slotTime;
+
+        if (sundayMaintenance || machineUnavailable || isSlotBooked(selectedDate, machineID, slotTime)) {
+            slot.classList.add("booked");
+            slot.disabled = true;
+            slot.setAttribute("aria-disabled", "true");
+            if (sundayMaintenance) slot.textContent = "Maintenance — unavailable";
+            if (machineUnavailable) slot.textContent = `${selectedMachine.status} — unavailable`;
+        } else {
+            available++;
+            slot.addEventListener("click", function () { selectSlot(slot, slotTime); });
+        }
+        container.appendChild(slot);
+    });
+
+    document.getElementById("availableCount").textContent = `${available} available`;
+}
+
+function selectSlot(element, slotTime) {
+    document.querySelectorAll(".slot").forEach(slot => {
+        slot.classList.remove("selected");
+        slot.setAttribute("aria-selected", "false");
+    });
+    element.classList.add("selected");
+    element.setAttribute("aria-selected", "true");
+    selectedSlot = slotTime;
+    document.getElementById("bookingMessage").textContent = "";
+    document.getElementById("bookingMessage").className = "";
+}
+
+dateInput.addEventListener("change", displaySlots);
+
+function confirmBooking() {
+    const message = document.getElementById("bookingMessage");
+    if (!dateInput.value) {
+        message.textContent = "Please select a date.";
+        message.className = "error";
+        return;
+    }
+    if (!hasVerifiedCard()) {
+        message.textContent = "Link your student ID card before confirming a booking.";
+        message.className = "error";
+        nfcLinkPanel.hidden = false;
+        document.getElementById("linkBookingNfc").focus();
+        return;
+    }
+    if (LaundryApp.getSettings().sundayMaintenance && LaundryApp.isSunday(dateInput.value)) {
+        message.textContent = "Sunday is scheduled maintenance. Please choose another day.";
+        message.className = "error";
+        displaySlots();
+        return;
+    }
+    if (selectedMachine.status !== "Available") {
+        message.textContent = `${machineID} is currently unavailable.`;
+        message.className = "error";
+        return;
+    }
+    if (!selectedSlot) {
+        message.textContent = "Please select a time slot.";
+        message.className = "error";
+        return;
+    }
+    if (isSlotBooked(dateInput.value, machineID, selectedSlot)) {
+        message.textContent = "This slot is already booked.";
+        message.className = "error";
+        displaySlots();
+        return;
+    }
+
+    const bookings = getBookings();
+    const duplicate = bookings.some(booking => booking.studentID === student.studentID && booking.machineID === machineID && booking.date === dateInput.value && booking.time === selectedSlot && booking.status === "Confirmed");
+    if (duplicate) {
+        message.textContent = "You already booked this slot.";
+        message.className = "error";
+        return;
+    }
+
+    const bookingID = "BK" + Date.now().toString().slice(-6);
+    const booking = {
+        bookingID,
+        studentID: student.studentID,
+        studentName: student.name,
+        machineID,
+        date: dateInput.value,
+        time: selectedSlot,
+        status: "Confirmed"
+    };
+
+    bookings.push(booking);
+    saveBookings(bookings);
+    localStorage.setItem("activeBooking", JSON.stringify(booking));
+
+    message.textContent = "Booking confirmed!";
+    message.className = "success";
+    setTimeout(function () { window.location.href = "dashboard.html"; }, 1000);
+}
+
+function goBack() {
+    window.location.href = "dashboard.html";
+}
+
+function showReaderError() {
+    document.body.insertAdjacentHTML("beforeend", `<div class="reader-modal" role="alertdialog" aria-modal="true" aria-labelledby="readerErrorTitle"><div class="reader-modal-card"><p class="small-heading">Card reader unavailable</p><h2 id="readerErrorTitle">Connection to ID card reader failed</h2><p>We could not reach the ESP32 / PN532 bridge. Your student ID card has not been linked, so booking cannot continue.</p><button type="button" class="small-action" onclick="this.closest('.reader-modal').remove()">Understood</button></div></div>`);
+}
+
+displaySlots();
+</script>
+</body>
+</html>
