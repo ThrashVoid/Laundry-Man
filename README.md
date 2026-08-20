@@ -27,6 +27,8 @@ The current build is a polished, local-first prototype. It is deliberately struc
 - Sunday maintenance policy with booking blocked on Sundays
 - Active booking token and recent booking summary
 - Account actions: **Switch user** and **Logout**
+- Built-in **Support** page for booking, machine, account, and NFC complaints
+- Prefilled support-email handoff, including the student’s registration number and reply-to email
 
 ### NFC and hardware boundary
 
@@ -52,6 +54,7 @@ The current build is a polished, local-first prototype. It is deliberately struc
 | State | Browser `localStorage` |
 | Authentication | Local demo authentication |
 | Booking data | Local browser data |
+| Student support | Pre-filled default mail-app handoff |
 | Hardware | Planned ESP32 + PN532 integration |
 
 ## 🗂️ Project structure
@@ -61,7 +64,10 @@ The current build is a polished, local-first prototype. It is deliberately struc
 ├── signup.html      # Student registration and card-linking entry point
 ├── dashboard.html   # Student dashboard and machine overview
 ├── booking.html     # Date and slot selection / booking confirmation
+├── support.html     # Student complaint and support-email handoff
 ├── admin.html       # Local administrator console
+├── assets/
+│   └── slws-logo.svg # Reusable SLWS washer logo / mailbox profile image
 ├── app.js           # Shared local data, policies, and session helpers
 ├── script.js        # Login behavior
 ├── motion.js        # Lightweight UI motion system
@@ -77,6 +83,14 @@ No package installation is required.
 3. Use the app in a fresh browser profile when testing first-run or local-storage behavior.
 
 > **Note:** `localStorage` is per browser/device. Clearing browser site data resets locally created accounts, bookings, machine settings, and sessions.
+
+## 📨 Student support
+
+Students can select **Need help? Contact support** from the dashboard or booking page. The Support page collects their reply-to email, topic, and issue details, then opens their configured mail app with a complete support message ready to send.
+
+The support inbox address is not displayed in the app UI. Because this is the quick, local-first workflow, the student still confirms the final send action in their own mail app. Administrators can reply using the student email included in the message.
+
+`assets/slws-logo.svg` is the reusable SLWS logo for the support mailbox or other project profiles.
 
 ## 🧪 Demo access
 
@@ -102,6 +116,7 @@ Before a campus deployment, move authentication, booking validation, administrat
 - [x] One-hour booking rules and Sunday maintenance
 - [x] Mobile-friendly responsive UI
 - [x] SLWS opening experience and account switching
+- [x] Student support / complaint handoff through the device mail app
 - [ ] Booking-history view and cancellation flow for students
 - [ ] Clear loading, empty, error, and offline states across every page
 - [ ] Accessibility audit: keyboard navigation, contrast, screen-reader labels
@@ -114,6 +129,7 @@ Before a campus deployment, move authentication, booking validation, administrat
 - [ ] Transaction-safe booking conflict checks
 - [ ] Audit log for machine, policy, and booking changes
 - [ ] Email verification, password reset, and account recovery
+- [ ] Server-side support form with direct delivery, rate limiting, and support-ticket tracking
 - [ ] Centralized maintenance calendar and announcements
 
 ### Phase 3 — ESP32 + PN532 integration
