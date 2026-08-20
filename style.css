@@ -379,10 +379,10 @@ section{margin:0 0 48px}.section-header{display:flex;align-items:flex-end;justif
   .booking-token{border-right:1px solid var(--line);border-bottom:1px solid var(--line)}.booking-meta:nth-child(3){border-right:0;border-bottom:1px solid var(--line)}.booking-meta:nth-child(4){border-bottom:1px solid var(--line)}
 }
 @media (max-width:760px){
-  .dashboard-page,.booking-page{padding-top:78px}
-  .navbar{top:max(8px,env(safe-area-inset-top));width:calc(100% - 16px);margin-top:3px;padding:8px 9px}
-  .nav-main{gap:10px}.profile-copy{display:none}.logout-button{margin-left:0}.session-actions{gap:5px}.switch-user-button,.logout-button{min-height:38px;padding-inline:10px}
-  .nav-links{position:fixed;left:50%;bottom:max(9px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:50;width:min(440px,calc(100% - 16px));display:grid;grid-template-columns:repeat(3,1fr);gap:5px;padding:6px;border:1px solid rgba(255,255,255,.88);border-radius:22px;background:rgba(255,255,255,.68);box-shadow:0 18px 50px rgba(32,89,145,.16),inset 0 1px rgba(255,255,255,.95);backdrop-filter:blur(14px) saturate(125%);-webkit-backdrop-filter:blur(14px) saturate(125%)}
+  .dashboard-page,.booking-page{padding-top:86px}
+  .navbar{top:max(8px,env(safe-area-inset-top));width:calc(100% - 16px);min-height:58px;margin-top:3px;padding:7px 9px;gap:8px;isolation:isolate}
+  .nav-main{flex:0 1 auto;gap:0;min-width:0}.brand{min-width:0}.brand-name{font-size:13px}.profile{margin-left:auto;flex:0 0 auto;gap:5px}.profile-circle,.profile-copy{display:none}.logout-button{margin-left:0}.session-actions{gap:5px}.switch-user-button,.logout-button{min-height:38px;padding-inline:10px;font-size:10px}
+  .nav-links{position:fixed!important;left:50%;bottom:max(9px,env(safe-area-inset-bottom));transform:translateX(-50%)!important;z-index:80;width:min(440px,calc(100% - 16px));display:grid;grid-template-columns:repeat(3,1fr);gap:5px;padding:6px;border:1px solid rgba(255,255,255,.88);border-radius:22px;background:rgba(255,255,255,.82);box-shadow:0 18px 50px rgba(32,89,145,.16),inset 0 1px rgba(255,255,255,.95);backdrop-filter:blur(14px) saturate(125%);-webkit-backdrop-filter:blur(14px) saturate(125%)}
   .nav-link{min-height:48px;justify-content:center;border-radius:16px}.nav-link.active::after{display:none}
   .container{width:min(100% - 26px,700px)}.dashboard-main{padding-top:20px;padding-bottom:95px}
   .welcome-section{align-items:stretch;flex-direction:column;padding-top:22px}.welcome-section .primary-button{width:100%}.section-header{align-items:flex-start;flex-direction:column}
