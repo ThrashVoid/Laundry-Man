@@ -28,6 +28,22 @@
     });
   };
 
+  // First-visit opening screen: intentionally brief and omitted after the first page load.
+  const splash = document.getElementById("openingSplash");
+  if (splash) {
+    const seen = sessionStorage.getItem("slwsOpeningSeen") === "1";
+    const dismiss = () => {
+      splash.classList.add("is-leaving");
+      window.setTimeout(() => splash.remove(), reduce ? 0 : 440);
+    };
+    if (seen || reduce) {
+      splash.remove();
+    } else {
+      sessionStorage.setItem("slwsOpeningSeen", "1");
+      window.setTimeout(dismiss, 1450);
+    }
+  }
+
   if (!reduce) {
     const entrants = document.querySelectorAll(
       ".welcome-section,.maintenance-banner,.summary-card,.machine-card,.booking-box,.booking-card,.admin-card,.auth-shell,.auth-point,.field,.primary-button,#loginButton,#signupButton"
