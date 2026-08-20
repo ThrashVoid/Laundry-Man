@@ -2,10 +2,10 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <meta name="theme-color" content="#eaf6ff"><title>Smart Laundry — Admin</title><link rel="stylesheet" href="style.css">
+  <meta name="theme-color" content="#dff2ff"><title>Smart Laundry — Admin</title><link rel="stylesheet" href="style.css">
 </head>
 <body class="dashboard-page admin-page">
-  <nav class="navbar" aria-label="Admin navigation"><div class="nav-main"><a class="brand" href="admin.html"><span class="brand-mark">◉</span><span class="brand-name">Smart Laundry</span></a><div class="nav-links"><a class="nav-link active" href="admin.html">Admin console</a><a class="nav-link" href="dashboard.html">Student view</a></div></div><button id="adminLogout" class="logout-button" type="button">Logout</button></nav>
+  <nav class="navbar" aria-label="Admin navigation"><div class="nav-main"><a class="brand" href="admin.html"><span class="brand-mark">◉</span><span class="brand-name">Smart Laundry</span></a><div class="nav-links"><a class="nav-link active" href="admin.html">Admin console</a><a class="nav-link" href="dashboard.html">Student view</a></div></div><div class="session-actions" aria-label="Account actions"><button id="adminSwitchUser" class="switch-user-button" type="button">Switch <span class="switch-user-extra">user</span></button><button id="adminLogout" class="logout-button" type="button">Logout</button></div></nav>
   <main class="container dashboard-main">
     <section class="welcome-section"><div><p class="small-heading">Operations control</p><h1>Admin console</h1><p class="welcome-text">Manage the local demo data, machine availability and booking rules.</p></div><div class="admin-session" id="adminName">Administrator</div></section>
     <section class="summary-grid" aria-label="Admin summary"><div class="summary-card"><div class="summary-icon available-icon">●</div><div><p>Students</p><h2 id="userCount">0</h2></div></div><div class="summary-card"><div class="summary-icon booking-icon">≡</div><div><p>Confirmed bookings</p><h2 id="bookingCount">0</h2></div></div><div class="summary-card"><div class="summary-icon available-icon">◉</div><div><p>Available machines</p><h2 id="machineCount">0</h2></div></div><div class="summary-card"><div class="summary-icon time-icon">◷</div><div><p>Booking window</p><h2 id="hoursCount">8–18</h2></div></div></section>
@@ -42,7 +42,9 @@
   document.getElementById('addMachine').onclick = () => { const id = prompt('Machine ID (for example M04)'); if (!id) return; const list = LaundryApp.getMachines(); if (list.some(item => item.id.toLowerCase() === id.trim().toLowerCase())) return alert('That machine ID already exists.'); list.push({id:id.trim().toUpperCase(), name:'Washing Machine', status:'Available', note:'Ready to use'}); LaundryApp.saveMachines(list); render(); };
   document.getElementById('settingsForm').onsubmit = event => { event.preventDefault(); const openingHour = Number(document.getElementById('openingHour').value), closingHour = Number(document.getElementById('closingHour').value); const message = document.getElementById('settingsMessage'); if (!Number.isInteger(openingHour) || !Number.isInteger(closingHour) || openingHour < 0 || closingHour > 24 || closingHour <= openingHour) { message.textContent = 'Enter valid opening and closing hours.'; message.className = 'message error'; return; } LaundryApp.saveSettings({sundayMaintenance:document.getElementById('sundayMaintenance').checked, openingHour, closingHour}); message.textContent = 'Settings saved.'; message.className = 'message success'; render(); };
   document.getElementById('clearCancelled').onclick = () => { const list = LaundryApp.getBookings().filter(item => item.status !== 'Cancelled'); LaundryApp.saveBookings(list); render(); };
-  document.getElementById('adminLogout').onclick = () => { localStorage.removeItem('adminSession'); window.location.href = 'index.html'; };
+  document.getElementById('adminSwitchUser').onclick = () => { LaundryApp.clearSession(); window.location.href = 'index.html?switch=1'; };
+  document.getElementById('adminLogout').onclick = () => { LaundryApp.clearSession(); window.location.href = 'index.html'; };
   render();
   </script>
+<script src="motion.js" defer></script>
 </body></html>

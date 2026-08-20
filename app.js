@@ -39,5 +39,9 @@ window.LaundryApp = (() => {
   const isSunday = value => value && new Date(`${value}T12:00:00`).getDay() === 0;
   const slots = () => { const { openingHour, closingHour } = getSettings(); return Array.from({ length: Math.max(0, closingHour - openingHour) }, (_, i) => `${String(openingHour + i).padStart(2, "0")}:00 - ${String(openingHour + i + 1).padStart(2, "0")}:00`); };
   const statusClass = value => `status-${String(value).toLowerCase().replace(/\s+/g, "-")}`;
-  return { KEYS, demoUsers, getUsers, saveUsers, getMachines, saveMachines, getSettings, saveSettings, getBookings, saveBookings, isSunday, slots, statusClass };
+  const clearSession = () => {
+    localStorage.removeItem("loggedInStudent");
+    localStorage.removeItem("adminSession");
+  };
+  return { KEYS, demoUsers, getUsers, saveUsers, getMachines, saveMachines, getSettings, saveSettings, getBookings, saveBookings, isSunday, slots, statusClass, clearSession };
 })();

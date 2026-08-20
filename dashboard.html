@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <meta name="theme-color" content="#eaf6ff">
+    <meta name="theme-color" content="#dff2ff">
     <title>Smart Laundry — Dashboard</title>
     <link rel="stylesheet" href="style.css">
 </head>
@@ -29,7 +29,10 @@
                 <div class="profile-name" id="studentName">Student</div>
                 <div class="profile-id" id="studentID">Student ID</div>
             </div>
-            <button type="button" class="logout-button" id="logoutButton">Logout</button>
+            <div class="session-actions" aria-label="Account actions">
+                <button type="button" class="switch-user-button" id="switchUserButton" aria-label="Switch user">Switch <span class="switch-user-extra">user</span></button>
+                <button type="button" class="logout-button" id="logoutButton">Logout</button>
+            </div>
         </div>
     </nav>
 
@@ -181,13 +184,19 @@
             </div>`;
     }
 
+    document.getElementById("switchUserButton").addEventListener("click", function () {
+        LaundryApp.clearSession();
+        window.location.href = "index.html?switch=1";
+    });
+
     document.getElementById("logoutButton").addEventListener("click", function () {
-        localStorage.removeItem("loggedInStudent");
+        LaundryApp.clearSession();
         window.location.href = "index.html";
     });
 
     displayMachines();
     displayBookings();
     </script>
+<script src="motion.js" defer></script>
 </body>
 </html>

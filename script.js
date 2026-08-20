@@ -13,6 +13,7 @@ loginButton.addEventListener("click", function () {
         return;
     }
     if (enteredID === "1234" && enteredPassword === "1234") {
+        LaundryApp.clearSession();
         localStorage.setItem("adminSession", JSON.stringify({ username: "1234", name: "Laundry Administrator", role: "admin" }));
         window.location.href = "admin.html";
         return;
@@ -27,6 +28,7 @@ loginButton.addEventListener("click", function () {
     message.className = "message success";
     loginButton.disabled = true;
     loginButton.textContent = "Opening dashboard...";
+    LaundryApp.clearSession();
     localStorage.setItem("loggedInStudent", JSON.stringify(student));
     setTimeout(() => { window.location.href = "dashboard.html"; }, 500);
 });
