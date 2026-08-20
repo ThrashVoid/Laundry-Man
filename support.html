@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#dff2ff">
+  <title>Smart Laundry — Support</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="booking-page">
+  <nav class="navbar" aria-label="Primary navigation">
+    <div class="nav-main">
+      <a class="brand" href="dashboard.html" aria-label="Smart Laundry home"><span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M7 4.5h10M6 7.5h12v8.8A3.2 3.2 0 0 1 14.8 19H9.2A3.2 3.2 0 0 1 6 16.3V7.5Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M9 11.5c1.1 1.1 2.2 1.1 3.3 0s2.2-1.1 3.3 0" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></span><span class="brand-name">Smart Laundry</span></a>
+      <div class="nav-links"><a class="nav-link" href="dashboard.html">Dashboard</a><a class="nav-link" href="dashboard.html#machinesSection">Machines</a><a class="nav-link" href="booking.html?machine=M01">Book a slot</a></div>
+    </div>
+    <div class="session-actions" aria-label="Account actions"><button type="button" class="switch-user-button" id="switchUserButton">Switch <span class="switch-user-extra">user</span></button><button type="button" class="logout-button" id="logoutButton">Logout</button></div>
+  </nav>
+
+  <main class="booking-wrap">
+    <section class="booking-card" aria-labelledby="supportTitle">
+      <button type="button" class="back-button" onclick="window.location.href='dashboard.html'">← Back to Dashboard</button>
+      <div class="booking-head"><div><p class="small-heading">We’re here to help</p><h1 id="supportTitle">Contact support</h1><p>Tell us what happened. Your email app will open with your complaint ready to send, so our team can reply directly to you.</p></div><div class="booking-icon-large" aria-hidden="true">?</div></div>
+      <form id="supportForm">
+        <div class="booking-section"><label class="form-label" for="supportName">Your name</label><input id="supportName" type="text" autocomplete="name" readonly></div>
+        <div class="booking-section"><label class="form-label" for="supportEmail">Reply-to email</label><input id="supportEmail" type="email" autocomplete="email" required placeholder="you@college.edu"></div>
+        <div class="booking-section"><label class="form-label" for="supportTopic">What do you need help with?</label><input id="supportTopic" type="text" required maxlength="90" placeholder="For example: booking, machine, account or NFC card"></div>
+        <div class="booking-section"><label class="form-label" for="supportMessage">Describe the issue</label><textarea id="supportMessage" required maxlength="1800" placeholder="Include any useful details, such as your booking token, machine and date."></textarea></div>
+        <div class="confirm-area"><button class="confirm-button" type="submit">Open support email</button><p id="supportMessageStatus" class="message" aria-live="polite"></p></div>
+      </form>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+  <script>
+    const storedStudent = localStorage.getItem('loggedInStudent');
+    if (!storedStudent) window.location.href = 'index.html';
+    const student = JSON.parse(storedStudent);
+    const nameInput = document.getElementById('supportName');
+    const emailInput = document.getElementById('supportEmail');
+    nameInput.value = student.name || student.studentID || 'Student';
+    emailInput.value = student.email || '';
+    document.getElementById('switchUserButton').addEventListener('click', () => { LaundryApp.clearSession(); window.location.href = 'index.html?switch=1'; });
+    document.getElementById('logoutButton').addEventListener('click', () => { LaundryApp.clearSession(); window.location.href = 'index.html'; });
+    document.getElementById('supportForm').addEventListener('submit', event => {
+      event.preventDefault();
+      const status = document.getElementById('supportMessageStatus');
+      const email = emailInput.value.trim();
+      const topic = document.getElementById('supportTopic').value.trim();
+      const message = document.getElementById('supportMessage').value.trim();
+      if (!email || !topic || !message) { status.textContent = 'Please complete your email, topic and message.'; status.className = 'message error'; return; }
+      const subject = `[SLWS Support] ${topic}`;
+      const body = `Student name: ${nameInput.value}\nRegistration number: ${student.studentID || 'Not available'}\nReply-to email: ${email}\n\nIssue:\n${message}`;
+      status.textContent = 'Opening your email app…';
+      status.className = 'message success';
+      window.location.href = `mailto:slwssupport@gmail.com?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+    });
+  </script>
+  <script src="motion.js" defer></script>
+</body>
+</html>
