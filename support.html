@@ -19,13 +19,13 @@
   <main class="booking-wrap">
     <section class="booking-card" aria-labelledby="supportTitle">
       <button type="button" class="back-button" onclick="window.location.href='dashboard.html'">← Back to Dashboard</button>
-      <div class="booking-head"><div><p class="small-heading">We’re here to help</p><h1 id="supportTitle">Contact support</h1><p>Tell us what happened. Your email app will open with your complaint ready to send, so our team can reply directly to you.</p></div><div class="booking-icon-large" aria-hidden="true">?</div></div>
+      <div class="booking-head"><div><p class="small-heading">We’re here to help</p><h1 id="supportTitle">Contact support</h1><p>Tell us what happened and our team will receive it directly. We’ll use your email to reply to you.</p></div><div class="booking-icon-large" aria-hidden="true">?</div></div>
       <form id="supportForm">
         <div class="booking-section"><label class="form-label" for="supportName">Your name</label><input id="supportName" type="text" autocomplete="name" readonly></div>
         <div class="booking-section"><label class="form-label" for="supportEmail">Reply-to email</label><input id="supportEmail" type="email" autocomplete="email" required placeholder="you@college.edu"></div>
         <div class="booking-section"><label class="form-label" for="supportTopic">What do you need help with?</label><input id="supportTopic" type="text" required maxlength="90" placeholder="For example: booking, machine, account or NFC card"></div>
         <div class="booking-section"><label class="form-label" for="supportMessage">Describe the issue</label><textarea id="supportMessage" required maxlength="1800" placeholder="Include any useful details, such as your booking token, machine and date."></textarea></div>
-        <div class="confirm-area"><button class="confirm-button" type="submit">Open support email</button><p id="supportMessageStatus" class="message" aria-live="polite"></p></div>
+        <div class="confirm-area"><button class="confirm-button" type="submit" id="supportSubmitButton">Send to support</button><p id="supportMessageStatus" class="message" aria-live="polite"></p></div>
       </form>
     </section>
   </main>
@@ -34,25 +34,40 @@
   <script>
     const storedStudent = localStorage.getItem('loggedInStudent');
     if (!storedStudent) window.location.href = 'index.html';
-    const student = JSON.parse(storedStudent);
+    const student = storedStudent ? JSON.parse(storedStudent) : {};
     const nameInput = document.getElementById('supportName');
     const emailInput = document.getElementById('supportEmail');
     nameInput.value = student.name || student.studentID || 'Student';
     emailInput.value = student.email || '';
     document.getElementById('switchUserButton').addEventListener('click', () => { LaundryApp.clearSession(); window.location.href = 'index.html?switch=1'; });
     document.getElementById('logoutButton').addEventListener('click', () => { LaundryApp.clearSession(); window.location.href = 'index.html'; });
-    document.getElementById('supportForm').addEventListener('submit', event => {
+    document.getElementById('supportForm').addEventListener('submit', async event => {
       event.preventDefault();
       const status = document.getElementById('supportMessageStatus');
+      const submitButton = document.getElementById('supportSubmitButton');
       const email = emailInput.value.trim();
       const topic = document.getElementById('supportTopic').value.trim();
       const message = document.getElementById('supportMessage').value.trim();
       if (!email || !topic || !message) { status.textContent = 'Please complete your email, topic and message.'; status.className = 'message error'; return; }
-      const subject = `[SLWS Support] ${topic}`;
-      const body = `Student name: ${nameInput.value}\nRegistration number: ${student.studentID || 'Not available'}\nReply-to email: ${email}\n\nIssue:\n${message}`;
-      status.textContent = 'Opening your email app…';
-      status.className = 'message success';
-      window.location.href = `mailto:slwssupport@gmail.com?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+      submitButton.disabled = true;
+      submitButton.textContent = 'Sending…';
+      status.textContent = 'Sending your message securely…';
+      status.className = 'message';
+      try {
+        const response = await fetch('/api/support', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: nameInput.value.trim(), studentID: student.studentID || '', email, topic, message }) });
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(result.error || 'Unable to send your message right now.');
+        status.textContent = 'Your message has been sent to support. We’ll reply to your email.';
+        status.className = 'message success';
+        document.getElementById('supportTopic').value = '';
+        document.getElementById('supportMessage').value = '';
+      } catch (error) {
+        status.textContent = error.message || 'Unable to send your message right now.';
+        status.className = 'message error';
+      } finally {
+        submitButton.disabled = false;
+        submitButton.textContent = 'Send to support';
+      }
     });
   </script>
   <script src="motion.js" defer></script>

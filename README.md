@@ -54,7 +54,7 @@ The current build is a polished, local-first prototype. It is deliberately struc
 | State | Browser `localStorage` |
 | Authentication | Local demo authentication |
 | Booking data | Local browser data |
-| Student support | Pre-filled default mail-app handoff |
+| Student support | Secure Vercel Function + Resend delivery |
 | Hardware | Planned ESP32 + PN532 integration |
 
 ## 🗂️ Project structure
@@ -86,9 +86,11 @@ No package installation is required.
 
 ## 📨 Student support
 
-Students can select **Need help? Contact support** from the dashboard or booking page. The Support page collects their reply-to email, topic, and issue details, then opens their configured mail app with a complete support message ready to send.
+Students can select **Need help? Contact support** from the dashboard or booking page. The Support page collects their reply-to email, topic, and issue details, then sends the request directly to the support inbox through a server-side Vercel Function.
 
-The support inbox address is not displayed in the app UI. Because this is the quick, local-first workflow, the student still confirms the final send action in their own mail app. Administrators can reply using the student email included in the message.
+The support inbox address is not displayed in the app UI. The student email is set as the email’s Reply-To address, so administrators can reply directly from the received message.
+
+To enable delivery, connect the Resend Vercel Marketplace integration and make sure `RESEND_API_KEY` is available to the project. The sender address is `support@slws.app`; its domain must be verified in Resend before real support emails can be delivered.
 
 `assets/slws-logo.svg` is the reusable SLWS logo for the support mailbox or other project profiles.
 
@@ -116,7 +118,7 @@ Before a campus deployment, move authentication, booking validation, administrat
 - [x] One-hour booking rules and Sunday maintenance
 - [x] Mobile-friendly responsive UI
 - [x] SLWS opening experience and account switching
-- [x] Student support / complaint handoff through the device mail app
+- [x] Student support form with secure, direct email delivery
 - [ ] Booking-history view and cancellation flow for students
 - [ ] Clear loading, empty, error, and offline states across every page
 - [ ] Accessibility audit: keyboard navigation, contrast, screen-reader labels
@@ -129,7 +131,7 @@ Before a campus deployment, move authentication, booking validation, administrat
 - [ ] Transaction-safe booking conflict checks
 - [ ] Audit log for machine, policy, and booking changes
 - [ ] Email verification, password reset, and account recovery
-- [ ] Server-side support form with direct delivery, rate limiting, and support-ticket tracking
+- [ ] Support-request rate limiting and support-ticket tracking
 - [ ] Centralized maintenance calendar and announcements
 
 ### Phase 3 — ESP32 + PN532 integration

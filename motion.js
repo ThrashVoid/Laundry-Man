@@ -133,5 +133,66 @@
     });
   }
 
+  // Blue liquid reveal on authentication screens. It intentionally uses a single
+  // sampler and short-lived trail nodes so the effect remains smooth on laptops.
+  if (!coarse && !reduce && document.body.classList.contains("auth-page")) {
+    const page = document.body;
+    const trailHost = document.getElementById("authCursorTrails");
+    let targetX = window.innerWidth * .5;
+    let targetY = window.innerHeight * .46;
+    let x = targetX;
+    let y = targetY;
+    let lastTrail = 0;
+    let lastX = x;
+    let lastY = y;
+
+    page.addEventListener("pointermove", (event) => {
+      targetX = event.clientX;
+      targetY = event.clientY;
+      const distance = Math.hypot(targetX - lastX, targetY - lastY);
+      const now = performance.now();
+      if (trailHost && distance > 36 && now - lastTrail > 80) {
+        const trail = document.createElement("span");
+        const size = Math.min(54, Math.max(18, distance * .42));
+        trail.className = "auth-cursor-trail";
+        trail.style.left = `${targetX}px`;
+        trail.style.top = `${targetY}px`;
+        trail.style.width = `${size}px`;
+        trail.style.height = `${size}px`;
+        trailHost.appendChild(trail);
+        window.setTimeout(() => trail.remove(), 760);
+        lastTrail = now;
+      }
+      lastX = targetX;
+      lastY = targetY;
+    }, { passive: true });
+
+    schedule(() => {
+      x += (targetX - x) * .14;
+      y += (targetY - y) * .14;
+      page.style.setProperty("--auth-x", `${x.toFixed(1)}px`);
+      page.style.setProperty("--auth-y", `${y.toFixed(1)}px`);
+    });
+  }
+
+  // Pointer-led edge luminance for machines, booking surfaces and information cards.
+  if (!coarse && !reduce) {
+    const reactive = document.querySelectorAll(".machine-card,.summary-card,.booking-card,.booking-box,.booking-section,.admin-card");
+    reactive.forEach((element) => {
+      element.classList.add("edge-reactive");
+      element.addEventListener("pointermove", (event) => {
+        const rect = element.getBoundingClientRect();
+        const px = Math.min(100, Math.max(0, ((event.clientX - rect.left) / rect.width) * 100));
+        const py = Math.min(100, Math.max(0, ((event.clientY - rect.top) / rect.height) * 100));
+        const edge = Math.min(px, py, 100 - px, 100 - py);
+        const intensity = Math.max(0, 1 - edge / 28) * .72;
+        element.style.setProperty("--edge-x", `${px.toFixed(1)}%`);
+        element.style.setProperty("--edge-y", `${py.toFixed(1)}%`);
+        element.style.setProperty("--edge-alpha", intensity.toFixed(3));
+      }, { passive: true });
+      element.addEventListener("pointerleave", () => element.style.setProperty("--edge-alpha", "0"), { passive: true });
+    });
+  }
+
   window.SmartMotion = {animate:wa,schedule,reduced:reduce};
 })();
