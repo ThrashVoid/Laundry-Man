@@ -105,7 +105,8 @@
         try {
             google.accounts.id.initialize({client_id: googleClientId, callback: handleGoogleCredential});
             googleLogin.innerHTML = '';
-            google.accounts.id.renderButton(googleLogin, {theme: 'outline', size: 'large', text: 'continue_with', width: 360});
+            const buttonWidth = Math.min(400, Math.max(280, Math.floor(googleLogin.getBoundingClientRect().width - 8)));
+            google.accounts.id.renderButton(googleLogin, {theme: 'filled_black', size: 'large', text: 'continue_with', shape: 'pill', width: buttonWidth});
         } catch {
             setGoogleFallback('Google sign-in is temporarily unavailable');
         }
