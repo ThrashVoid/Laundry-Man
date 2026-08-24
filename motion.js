@@ -47,7 +47,7 @@
       splash.remove();
     } else {
       sessionStorage.setItem("slwsOpeningSeen", "1");
-      window.setTimeout(dismiss, 1450);
+      window.setTimeout(dismiss, 1950);
     }
   }
 
