@@ -63,7 +63,6 @@
     const googleLogin = document.getElementById('googleLogin');
     let googleClientId = '';
     let googleReady = false;
-    let googleTokenClient = null;
 
     function setGoogleFallback(label, disabled = false) {
         googleLogin.innerHTML = '';
@@ -104,9 +103,18 @@
 
     function startGoogleSignIn() {
         try {
-            message.textContent = 'Opening Google account selector…';
+            const redirectUri = `${window.location.origin}/`;
+            const params = new URLSearchParams({
+                client_id: googleClientId,
+                redirect_uri: redirectUri,
+                response_type: 'token',
+                scope: 'openid email profile',
+                prompt: 'select_account',
+                include_granted_scopes: 'true'
+            });
+            message.textContent = 'Redirecting to Google…';
             message.className = 'message success';
-            googleTokenClient.requestAccessToken({prompt: 'select_account'});
+            window.location.assign(`https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}`);
         } catch {
             message.textContent = 'Google sign-in could not be started. Please refresh and try again.';
             message.className = 'message error';
@@ -121,34 +129,22 @@
                 return;
             }
             googleClientId = config.googleClientId;
-            const providerScript = document.createElement('script');
-            providerScript.src = 'https://accounts.google.com/gsi/client';
-            providerScript.async = true;
-            providerScript.onload = () => {
-                try {
-                    googleTokenClient = google.accounts.oauth2.initTokenClient({
-                        client_id: googleClientId,
-                        scope: 'openid email profile',
-                        callback: response => {
-                            if (response.error) {
-                                message.textContent = response.error_description || 'Google sign-in was cancelled or blocked.';
-                                message.className = 'message error';
-                                return;
-                            }
-                            handleGoogleCredential(response);
-                        }
-                    });
-                    googleReady = true;
-                    setGoogleFallback('Continue with Google university email');
-                } catch {
-                    setGoogleFallback('Google sign-in is temporarily unavailable');
+            googleReady = true;
+            setGoogleFallback('Continue with Google university email');
+            const result = new URLSearchParams(window.location.hash.slice(1));
+            const accessToken = result.get('access_token');
+            const authError = result.get('error');
+            if (accessToken || authError) {
+                history.replaceState({}, document.title, `${window.location.pathname}${window.location.search}`);
+                if (authError) {
+                    message.textContent = result.get('error_description') || 'Google sign-in was cancelled or blocked.';
+                    message.className = 'message error';
+                    return;
                 }
-            };
-            providerScript.onerror = () => setGoogleFallback('Google sign-in could not load');
-            document.head.appendChild(providerScript);
-            window.setTimeout(() => {
-                if (!googleReady) setGoogleFallback('Continue with Google university email');
-            }, 7000);
+                message.textContent = 'Verifying your university account…';
+                message.className = 'message success';
+                handleGoogleCredential({access_token: accessToken});
+            }
         })
         .catch(() => setGoogleFallback('Google university sign-in is unavailable'));
     </script>
