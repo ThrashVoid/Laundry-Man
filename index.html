@@ -101,7 +101,10 @@
 
     function startGoogleSignIn() {
         try {
-            const redirectUri = `${window.location.origin}/`;
+            // Google requires an exact, pre-approved callback URL. Keeping this on
+            // the canonical production hostname prevents preview deployments from
+            // producing redirect_uri_mismatch errors.
+            const redirectUri = 'https://slws-neon.vercel.app/';
             const params = new URLSearchParams({
                 client_id: googleClientId,
                 redirect_uri: redirectUri,
