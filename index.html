@@ -63,6 +63,7 @@
     const googleLogin = document.getElementById('googleLogin');
     let googleClientId = '';
     let googleReady = false;
+    let googleTokenClient = null;
 
     function setGoogleFallback(label, disabled = false) {
         googleLogin.innerHTML = '';
@@ -72,7 +73,7 @@
         button.innerHTML = '<span aria-hidden="true">G</span> ' + label;
         button.disabled = disabled;
         button.addEventListener('click', () => {
-            if (googleReady) renderGoogleButton();
+            if (googleReady) startGoogleSignIn();
             else {
                 message.textContent = 'Google sign-in could not load. Check your connection or allow accounts.google.com, then refresh the page.';
                 message.className = 'message error';
@@ -83,7 +84,7 @@
 
     async function handleGoogleCredential(response) {
         try {
-            const result = await fetch('/api/auth/google', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({credential: response.credential})});
+            const result = await fetch('/api/auth/google', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({accessToken: response.access_token})});
             const profile = await result.json();
             if (!result.ok) throw new Error(profile.error || 'Google sign-in could not be verified.');
             const users = LaundryApp.getUsers();
@@ -101,14 +102,14 @@
         }
     }
 
-    function renderGoogleButton() {
+    function startGoogleSignIn() {
         try {
-            google.accounts.id.initialize({client_id: googleClientId, callback: handleGoogleCredential});
-            googleLogin.innerHTML = '';
-            const buttonWidth = Math.min(400, Math.max(280, Math.floor(googleLogin.getBoundingClientRect().width - 8)));
-            google.accounts.id.renderButton(googleLogin, {theme: 'filled_black', size: 'large', text: 'continue_with', shape: 'pill', width: buttonWidth});
+            message.textContent = 'Opening Google account selector…';
+            message.className = 'message success';
+            googleTokenClient.requestAccessToken({prompt: 'select_account'});
         } catch {
-            setGoogleFallback('Google sign-in is temporarily unavailable');
+            message.textContent = 'Google sign-in could not be started. Please refresh and try again.';
+            message.className = 'message error';
         }
     }
 
@@ -123,7 +124,26 @@
             const providerScript = document.createElement('script');
             providerScript.src = 'https://accounts.google.com/gsi/client';
             providerScript.async = true;
-            providerScript.onload = () => { googleReady = true; renderGoogleButton(); };
+            providerScript.onload = () => {
+                try {
+                    googleTokenClient = google.accounts.oauth2.initTokenClient({
+                        client_id: googleClientId,
+                        scope: 'openid email profile',
+                        callback: response => {
+                            if (response.error) {
+                                message.textContent = response.error_description || 'Google sign-in was cancelled or blocked.';
+                                message.className = 'message error';
+                                return;
+                            }
+                            handleGoogleCredential(response);
+                        }
+                    });
+                    googleReady = true;
+                    setGoogleFallback('Continue with Google university email');
+                } catch {
+                    setGoogleFallback('Google sign-in is temporarily unavailable');
+                }
+            };
             providerScript.onerror = () => setGoogleFallback('Google sign-in could not load');
             document.head.appendChild(providerScript);
             window.setTimeout(() => {
