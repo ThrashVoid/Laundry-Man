@@ -43,7 +43,10 @@
                 <div class="field field-with-icon"><label for="password">Wi-Fi password</label><div class="input-wrap"><svg class="field-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="5.5" y="10" width="13" height="9" rx="2"/><path d="M8 10V7.5a4 4 0 0 1 8 0V10"/></svg><input type="password" id="password" placeholder="Enter your Wi-Fi password" autocomplete="current-password"><button type="button" class="password-toggle" id="loginPasswordToggle" aria-label="Show Wi-Fi password" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.2-5 9.5-5 9.5 5 9.5 5-3.2 5-9.5 5-9.5-5-9.5-5Z"/><circle cx="12" cy="12" r="2.4"/></svg></button></div></div>
                 <div class="auth-options"><label class="remember-option"><input type="checkbox" id="rememberLogin"> <span>Keep me signed in</span></label><span class="auth-options-note">Secure student access</span></div>
                 <button type="submit" id="loginButton">Login to Dashboard</button>
-                <div class="auth-divider"><span>or</span></div><div id="googleLogin" class="google-login" aria-live="polite">Google university sign-in is loading…</div>
+                <div class="auth-divider"><span>or</span></div>
+                <div id="googleLogin" class="google-login" aria-live="polite">
+                    <button type="button" class="google-fallback-button"><span aria-hidden="true">G</span> Continue with Google university email</button>
+                </div>
                 <p id="message" class="message" aria-live="polite"></p>
                 <p class="auth-switch">New student? <a href="signup.html">Create an account</a></p>
             </form>
@@ -57,7 +60,76 @@
         loginPasswordToggle.setAttribute('aria-pressed', String(hidden));
         loginPasswordToggle.setAttribute('aria-label', hidden ? 'Hide Wi-Fi password' : 'Show Wi-Fi password');
     });
-    fetch('/api/auth/config').then(response=>response.json()).then(config=>{if(!config.googleClientId){document.getElementById('googleLogin').textContent='Google university sign-in will be available after configuration.';return;}const script=document.createElement('script');script.src='https://accounts.google.com/gsi/client';script.async=true;script.onload=()=>google.accounts.id.initialize({client_id:config.googleClientId,callback:async response=>{const result=await fetch('/api/auth/google',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({credential:response.credential})});const profile=await result.json();if(!result.ok){message.textContent=profile.error;message.className='message error';return;}const users=LaundryApp.getUsers();let user=users.find(item=>item.email===profile.email);if(!user){user={name:profile.name,studentID:profile.email.split('@')[0],email:profile.email,password:'',nfcLinked:false,nfcExempt:false,photo:profile.picture};users.push(user);LaundryApp.saveUsers(users);}localStorage.setItem('loggedInStudent',JSON.stringify(user));location.href='dashboard.html';}});google.accounts.id.renderButton(document.getElementById('googleLogin'),{theme:'outline',size:'large',text:'continue_with',width:360});};document.head.appendChild(script);}).catch(()=>document.getElementById('googleLogin').textContent='Google university sign-in is unavailable.');
+    const googleLogin = document.getElementById('googleLogin');
+    let googleClientId = '';
+    let googleReady = false;
+
+    function setGoogleFallback(label, disabled = false) {
+        googleLogin.innerHTML = '';
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'google-fallback-button';
+        button.innerHTML = '<span aria-hidden="true">G</span> ' + label;
+        button.disabled = disabled;
+        button.addEventListener('click', () => {
+            if (googleReady) renderGoogleButton();
+            else {
+                message.textContent = 'Google sign-in could not load. Check your connection or allow accounts.google.com, then refresh the page.';
+                message.className = 'message error';
+            }
+        });
+        googleLogin.appendChild(button);
+    }
+
+    async function handleGoogleCredential(response) {
+        try {
+            const result = await fetch('/api/auth/google', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({credential: response.credential})});
+            const profile = await result.json();
+            if (!result.ok) throw new Error(profile.error || 'Google sign-in could not be verified.');
+            const users = LaundryApp.getUsers();
+            let user = users.find(item => item.email === profile.email);
+            if (!user) {
+                user = {name: profile.name, studentID: profile.email.split('@')[0], email: profile.email, password: '', nfcLinked: false, nfcExempt: false, photo: profile.picture};
+                users.push(user);
+                LaundryApp.saveUsers(users);
+            }
+            localStorage.setItem('loggedInStudent', JSON.stringify(user));
+            location.href = 'dashboard.html';
+        } catch (error) {
+            message.textContent = error.message || 'Google sign-in could not be completed.';
+            message.className = 'message error';
+        }
+    }
+
+    function renderGoogleButton() {
+        try {
+            google.accounts.id.initialize({client_id: googleClientId, callback: handleGoogleCredential});
+            googleLogin.innerHTML = '';
+            google.accounts.id.renderButton(googleLogin, {theme: 'outline', size: 'large', text: 'continue_with', width: 360});
+        } catch {
+            setGoogleFallback('Google sign-in is temporarily unavailable');
+        }
+    }
+
+    fetch('/api/auth/config')
+        .then(response => response.json())
+        .then(config => {
+            if (!config.googleClientId) {
+                setGoogleFallback('Google university sign-in is not configured', true);
+                return;
+            }
+            googleClientId = config.googleClientId;
+            const providerScript = document.createElement('script');
+            providerScript.src = 'https://accounts.google.com/gsi/client';
+            providerScript.async = true;
+            providerScript.onload = () => { googleReady = true; renderGoogleButton(); };
+            providerScript.onerror = () => setGoogleFallback('Google sign-in could not load');
+            document.head.appendChild(providerScript);
+            window.setTimeout(() => {
+                if (!googleReady) setGoogleFallback('Continue with Google university email');
+            }, 7000);
+        })
+        .catch(() => setGoogleFallback('Google university sign-in is unavailable'));
     </script>
 <script src="motion.js" defer></script>
 </body>
