@@ -3,6 +3,13 @@
    Visual richness is kept on compositor-friendly transform/opacity properties.
 */
 (() => {
+  // Account markup predates the shared page head; load the redesign layer there too.
+  if (document.body && document.body.classList.contains("account-page") && !document.querySelector('link[href="slws-redesign.css"]')) {
+    const design = document.createElement("link");
+    design.rel = "stylesheet";
+    design.href = "slws-redesign.css";
+    document.head.append(design);
+  }
   const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const coarse = window.matchMedia("(pointer: coarse)").matches;
   const active = new Set();
@@ -194,5 +201,11 @@
     });
   }
 
+  // Shared green loader, theme switch and cursor-led depth field.
+  if (!document.getElementById('openingSplash')) {
+    document.body.insertAdjacentHTML('afterbegin','<div class="page-loader" aria-hidden="true"><span></span></div>');
+    window.setTimeout(() => document.querySelector('.page-loader')?.classList.add('is-done'), 380);
+  }
+  if (!coarse && !reduce) document.addEventListener('pointermove',event=>{document.body.style.setProperty('--wallpaper-x',event.clientX+'px');document.body.style.setProperty('--wallpaper-y',event.clientY+'px');},{passive:true});
   window.SmartMotion = {animate:wa,schedule,reduced:reduce};
 })();
