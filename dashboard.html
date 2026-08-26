@@ -129,10 +129,12 @@
     </main>
 
     <script src="app.js"></script>
+    <script src="remote.js"></script>
+    <script src="ble.js"></script>
     <script>
     const storedStudent = localStorage.getItem("loggedInStudent");
     if (!storedStudent) window.location.href = "index.html";
-    const student = JSON.parse(storedStudent);
+    let student = JSON.parse(storedStudent);
 
     document.getElementById("studentName").textContent = student.name;
     document.getElementById("studentID").textContent = student.studentID;
@@ -149,11 +151,12 @@
     const loadBookings = LaundryApp.getBookings;
 
     function displayMachines() {
-        const machines = LaundryApp.getMachines();
+        const machines = LaundryApp.refreshMachineRuntime();
         document.getElementById("availableMachines").textContent = machines.filter(machine => machine.status === "Available").length;
         document.querySelector(".machine-grid").innerHTML = machines.map(machine => {
-            const available = machine.status === "Available";
-            return `<article class="machine-card"><div class="machine-top"><div class="machine-id">${machine.id}</div><div class="machine-status ${LaundryApp.statusClass(machine.status)}">${machine.status}</div></div><div class="machine-icon" aria-hidden="true">◉</div><p class="machine-description">${machine.name || "Washing Machine"}</p><div class="machine-time">${machine.note || "Status updated by admin"}</div><button type="button" class="book-button" ${available ? `onclick="bookMachine('${machine.id}')"` : "disabled"}>${available ? "Book Machine" : machine.status}</button></article>`;
+            const bookable = !["Maintenance", "Reserved"].includes(machine.status);
+            const buttonLabel = machine.status === "Running" ? "Book later slot" : bookable ? "Book Machine" : machine.status;
+            return `<article class="machine-card"><div class="machine-top"><div class="machine-id">${machine.id}</div><div class="machine-status ${LaundryApp.statusClass(machine.status)}">${machine.status}</div></div><div class="machine-icon" aria-hidden="true">◉</div><p class="machine-description">${machine.name || "Washing Machine"}</p><div class="machine-time">${LaundryApp.machineAvailabilityText(machine)}</div><button type="button" class="book-button" ${bookable ? `onclick="bookMachine('${machine.id}')"` : "disabled"}>${buttonLabel}</button></article>`;
         }).join("");
     }
 
@@ -185,17 +188,25 @@
     }
 
     document.getElementById("switchUserButton").addEventListener("click", function () {
-        LaundryApp.clearSession();
-        window.location.href = "index.html?switch=1";
+        SLWSApi.logout().finally(() => { LaundryApp.clearSession(); window.location.href = "index.html?switch=1"; });
     });
 
     document.getElementById("logoutButton").addEventListener("click", function () {
-        LaundryApp.clearSession();
-        window.location.href = "index.html";
+        SLWSApi.logout().finally(() => { LaundryApp.clearSession(); window.location.href = "index.html"; });
     });
 
     displayMachines();
     displayBookings();
+    SLWSApi.state().then(state => {
+        student = state.user; localStorage.setItem('loggedInStudent', JSON.stringify(student));
+        LaundryApp.saveMachines(state.machines); LaundryApp.saveSettings(state.settings); LaundryApp.saveBookings(state.bookings);
+        document.getElementById("studentName").textContent = student.name;
+        document.getElementById("studentID").textContent = student.studentID;
+        document.getElementById("welcomeTitle").textContent = `Welcome, ${student.name} 👋`;
+        displayMachines(); displayBookings();
+    }).catch(() => {});
+    window.addEventListener('slws:ble:machine-update', displayMachines);
+    setInterval(displayMachines, 30000);
     </script>
 <script src="motion.js" defer></script>
 </body>

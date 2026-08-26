@@ -1,13 +1,13 @@
 /* Smart Laundry local data layer. Kept local-first so the existing demo works offline. */
 window.LaundryApp = (() => {
-  const KEYS = { users: "laundryUsers", machines: "laundryMachines", settings: "laundrySettings", bookings: "laundryBookings" };
+  const KEYS = { users: "laundryUsers", machines: "laundryMachines", settings: "laundrySettings", bookings: "laundryBookings", hardware: "slwsHardwareState" };
   const demoUsers = [
     { studentID: "student", name: "Demo Student", email: "student@demo.local", password: "student", nfcUID: "", nfcLinked: false, nfcExempt: true }
   ];
   const defaults = {
     machines: [
       { id: "M01", name: "Washing Machine", status: "Available", note: "Ready to use" },
-      { id: "M02", name: "Washing Machine", status: "Running", note: "18 minutes remaining" },
+      { id: "M02", name: "Washing Machine", status: "Running", note: "Cycle in progress", runningUntil: new Date(Date.now() + 18 * 60 * 1000).toISOString() },
       { id: "M03", name: "Washing Machine", status: "Reserved", note: "Available soon" }
     ],
     settings: { sundayMaintenance: true, openingHour: 8, closingHour: 18 }
@@ -25,6 +25,15 @@ window.LaundryApp = (() => {
     if (!users.some(user => user.studentID === "student")) users.push(demoUsers[0]);
     write(KEYS.users, users);
     if (!localStorage.getItem(KEYS.machines)) write(KEYS.machines, defaults.machines);
+    else {
+      const machines = read(KEYS.machines, defaults.machines).map(machine => {
+        if (machine.status === "Running" && !machine.runningUntil) {
+          return { ...machine, note: machine.note === "18 minutes remaining" ? "Cycle in progress" : machine.note, runningUntil: new Date(Date.now() + 18 * 60 * 1000).toISOString() };
+        }
+        return machine;
+      });
+      write(KEYS.machines, machines);
+    }
     if (!localStorage.getItem(KEYS.settings)) write(KEYS.settings, defaults.settings);
   }
   init();
@@ -39,9 +48,33 @@ window.LaundryApp = (() => {
   const isSunday = value => value && new Date(`${value}T12:00:00`).getDay() === 0;
   const slots = () => { const { openingHour, closingHour } = getSettings(); return Array.from({ length: Math.max(0, closingHour - openingHour) }, (_, i) => `${String(openingHour + i).padStart(2, "0")}:00 - ${String(openingHour + i + 1).padStart(2, "0")}:00`); };
   const statusClass = value => `status-${String(value).toLowerCase().replace(/\s+/g, "-")}`;
+  const getHardware = () => read(KEYS.hardware, { connected: false, deviceName: "", lastSeenAt: "", lastNfcUid: "" });
+  const saveHardware = state => write(KEYS.hardware, { ...getHardware(), ...state });
+  const remainingMinutes = machine => {
+    if (!machine || machine.status !== "Running" || !machine.runningUntil) return null;
+    return Math.max(0, Math.ceil((new Date(machine.runningUntil).getTime() - Date.now()) / 60000));
+  };
+  const machineAvailabilityText = machine => {
+    const remaining = remainingMinutes(machine);
+    if (remaining !== null) return remaining > 0 ? `${remaining} minute${remaining === 1 ? "" : "s"} remaining` : "Cycle complete — ready to use";
+    return machine.note || (machine.status === "Available" ? "Ready to use" : "Status updated by admin");
+  };
+  const refreshMachineRuntime = () => {
+    const machines = getMachines();
+    let changed = false;
+    const next = machines.map(machine => {
+      if (machine.status === "Running" && remainingMinutes(machine) === 0) {
+        changed = true;
+        return { ...machine, status: "Available", note: "Ready to use", runningUntil: "" };
+      }
+      return machine;
+    });
+    if (changed) saveMachines(next);
+    return next;
+  };
   const clearSession = () => {
     localStorage.removeItem("loggedInStudent");
     localStorage.removeItem("adminSession");
   };
-  return { KEYS, demoUsers, getUsers, saveUsers, getMachines, saveMachines, getSettings, saveSettings, getBookings, saveBookings, isSunday, slots, statusClass, clearSession };
+  return { KEYS, demoUsers, getUsers, saveUsers, getMachines, saveMachines, getSettings, saveSettings, getBookings, saveBookings, getHardware, saveHardware, isSunday, slots, statusClass, remainingMinutes, machineAvailabilityText, refreshMachineRuntime, clearSession };
 })();

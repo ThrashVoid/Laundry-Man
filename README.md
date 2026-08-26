@@ -186,3 +186,9 @@ The backend—not the browser—will be the source of truth for identity, card v
 ---
 
 Built for a smoother campus laundry routine. 💙
+
+## Secure booking + hardware deployment
+
+Bookings are backed by Neon Postgres and protected by one active reservation per machine, date, and start time. Configure `DATABASE_URL`, `SESSION_SECRET`, `NFC_HMAC_SECRET`, `HARDWARE_SYNC_SECRET`, `GOOGLE_CLIENT_ID`, `RESEND_API_KEY`, and `OTP_SECRET` in Vercel before deployment.
+
+Google-authenticated administrators are allowlisted through `ADMIN_EMAILS`; the legacy `1234 / 1234` administrator login has been removed. The production BLE controller target is [firmware/slws_secure_controller/slws_secure_controller.ino](firmware/slws_secure_controller/slws_secure_controller.ino). It requires an ESP32, PN532, MicroSD card, DS3231 RTC, and correctly rated isolated relay modules. The SD card caches signed schedules and relay/no-show events; Neon remains the booking authority.

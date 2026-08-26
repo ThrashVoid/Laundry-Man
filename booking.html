@@ -52,8 +52,8 @@
 
             <div class="booking-section nfc-link-panel" id="nfcLinkPanel" hidden>
                 <div class="booking-section-title">
-                    <div><label class="form-label">Student ID card required</label><p class="nfc-link-copy">Link your NFC student ID card to unlock slot booking.</p></div>
-                    <button type="button" class="nfc-button compact-nfc" id="linkBookingNfc">Link card</button>
+                    <div><label class="form-label">Link your NFC card</label><p class="nfc-link-copy">Link your card once. At your booked machine, the PN532 reader verifies it during the first 10 minutes and then enables the relay.</p></div>
+                    <button type="button" class="nfc-button compact-nfc" id="linkBookingNfc">Find reader &amp; scan card</button>
                 </div>
                 <p id="bookingNfcStatus" class="nfc-status" aria-live="polite"></p>
             </div>
@@ -81,41 +81,49 @@
     </main>
 
 <script src="app.js"></script>
+<script src="remote.js"></script>
+<script src="ble.js"></script>
 <script>
 const urlParams = new URLSearchParams(window.location.search);
 const machineID = urlParams.get("machine") || "M01";
 document.getElementById("machineName").textContent = machineID;
-const selectedMachine = LaundryApp.getMachines().find(machine => machine.id === machineID) || { status: "Maintenance" };
+let selectedMachine = LaundryApp.refreshMachineRuntime().find(machine => machine.id === machineID) || { status: "Maintenance" };
 if (!LaundryApp.getMachines().some(machine => machine.id === machineID)) window.location.href = "dashboard.html";
 
 const storedStudent = localStorage.getItem("loggedInStudent");
 if (!storedStudent) window.location.href = "index.html";
 let student = JSON.parse(storedStudent);
 document.getElementById("switchUserButton").addEventListener("click", function () {
-    LaundryApp.clearSession();
-    window.location.href = "index.html?switch=1";
+    SLWSApi.logout().finally(() => { LaundryApp.clearSession(); window.location.href = "index.html?switch=1"; });
 });
 document.getElementById("logoutButton").addEventListener("click", function () {
-    LaundryApp.clearSession();
-    window.location.href = "index.html";
+    SLWSApi.logout().finally(() => { LaundryApp.clearSession(); window.location.href = "index.html"; });
 });
 const nfcLinkPanel = document.getElementById("nfcLinkPanel");
-const hasVerifiedCard = () => student.nfcExempt || student.nfcVerifiedHardware === true;
-if (!hasVerifiedCard()) nfcLinkPanel.hidden = false;
+if (!student.nfcLinked && !student.nfcExempt) nfcLinkPanel.hidden = false;
 
-document.getElementById("linkBookingNfc").addEventListener("click", function () {
+document.getElementById("linkBookingNfc").addEventListener("click", async function () {
     const button = this;
     const status = document.getElementById("bookingNfcStatus");
     button.disabled = true;
-    button.textContent = "Connecting...";
-    status.textContent = "Connecting to the ID card reader...";
-    setTimeout(() => {
-        button.disabled = false;
-        button.textContent = "Link card";
-        status.textContent = "Reader connection failed — your card was not linked.";
+    button.textContent = "Scanning nearby readers...";
+    status.textContent = "Select the SLWS ESP32 from the Bluetooth picker, then hold your card near the PN532 reader.";
+    status.style.color = "";
+    try {
+        const result = await SLWSBluetooth.scanNfcCard();
+        if (!result.uid) throw new Error("The reader did not return a card ID.");
+        await SLWSApi.nfcLink(result.uid);
+        student = { ...student, nfcLinked: true };
+        localStorage.setItem("loggedInStudent", JSON.stringify(student));
+        status.textContent = "Card linked securely. Use this card to start your booked machine.";
+        status.className = "nfc-status success";
+    } catch (error) {
+        status.textContent = error.message || "Reader connection failed — your card was not linked.";
         status.style.color = "var(--danger)";
-        showReaderError();
-    }, 500);
+    } finally {
+        button.disabled = false;
+        button.textContent = "Find reader & scan card";
+    }
 });
 
 const dateInput = document.getElementById("bookingDate");
@@ -129,42 +137,45 @@ function getToday() {
 dateInput.value = getToday();
 dateInput.min = getToday();
 
-const slotTimes = LaundryApp.slots();
 let selectedSlot = null;
 
-const getBookings = LaundryApp.getBookings;
-const saveBookings = LaundryApp.saveBookings;
+let occupiedSlots = new Set();
+function isSlotBooked(date, machine, slot) { return occupiedSlots.has(slot.slice(0, 5)); }
 
-function isSlotBooked(date, machine, slot) {
-    const bookings = getBookings();
-    return bookings.some(booking => booking.date === date && booking.machineID === machine && booking.time === slot && booking.status === "Confirmed");
+function isPastSlot(date, slotTime) {
+    if (date !== getToday()) return false;
+    const startHour = Number(slotTime.slice(0, 2));
+    return startHour <= new Date().getHours();
 }
 
-function displaySlots() {
+async function displaySlots() {
     const container = document.getElementById("slotsContainer");
     container.innerHTML = "";
     selectedSlot = null;
+    selectedMachine = LaundryApp.refreshMachineRuntime().find(machine => machine.id === machineID) || { status: "Maintenance" };
     const selectedDate = dateInput.value;
+    try { const availability = await SLWSApi.bookings(machineID, selectedDate); occupiedSlots = new Set(availability.occupied || []); } catch { occupiedSlots = new Set(); }
     let available = 0;
     const sundayMaintenance = LaundryApp.getSettings().sundayMaintenance && LaundryApp.isSunday(selectedDate);
-    const machineUnavailable = selectedMachine.status !== "Available";
+    const machineUnavailable = ["Maintenance", "Reserved"].includes(selectedMachine.status);
     const maintenanceNotice = document.getElementById("maintenanceNotice");
     maintenanceNotice.hidden = !(sundayMaintenance || machineUnavailable);
     maintenanceNotice.textContent = machineUnavailable ? `${machineID} is currently ${selectedMachine.status.toLowerCase()}. Select another available machine.` : "Scheduled maintenance: laundry is unavailable every Sunday. Please choose a Monday–Saturday date.";
 
-    slotTimes.forEach(slotTime => {
+    LaundryApp.slots().forEach(slotTime => {
         const slot = document.createElement("button");
         slot.type = "button";
         slot.className = "slot";
         slot.setAttribute("role", "option");
         slot.textContent = slotTime;
 
-        if (sundayMaintenance || machineUnavailable || isSlotBooked(selectedDate, machineID, slotTime)) {
+        if (sundayMaintenance || machineUnavailable || isPastSlot(selectedDate, slotTime) || isSlotBooked(selectedDate, machineID, slotTime)) {
             slot.classList.add("booked");
             slot.disabled = true;
             slot.setAttribute("aria-disabled", "true");
             if (sundayMaintenance) slot.textContent = "Maintenance — unavailable";
             if (machineUnavailable) slot.textContent = `${selectedMachine.status} — unavailable`;
+            if (isPastSlot(selectedDate, slotTime)) slot.textContent = "Started — unavailable";
         } else {
             available++;
             slot.addEventListener("click", function () { selectSlot(slot, slotTime); });
@@ -189,18 +200,11 @@ function selectSlot(element, slotTime) {
 
 dateInput.addEventListener("change", displaySlots);
 
-function confirmBooking() {
+async function confirmBooking() {
     const message = document.getElementById("bookingMessage");
     if (!dateInput.value) {
         message.textContent = "Please select a date.";
         message.className = "error";
-        return;
-    }
-    if (!hasVerifiedCard()) {
-        message.textContent = "Link your student ID card before confirming a booking.";
-        message.className = "error";
-        nfcLinkPanel.hidden = false;
-        document.getElementById("linkBookingNfc").focus();
         return;
     }
     if (LaundryApp.getSettings().sundayMaintenance && LaundryApp.isSunday(dateInput.value)) {
@@ -209,7 +213,8 @@ function confirmBooking() {
         displaySlots();
         return;
     }
-    if (selectedMachine.status !== "Available") {
+    selectedMachine = LaundryApp.refreshMachineRuntime().find(machine => machine.id === machineID) || { status: "Maintenance" };
+    if (["Maintenance", "Reserved"].includes(selectedMachine.status)) {
         message.textContent = `${machineID} is currently unavailable.`;
         message.className = "error";
         return;
@@ -219,39 +224,23 @@ function confirmBooking() {
         message.className = "error";
         return;
     }
-    if (isSlotBooked(dateInput.value, machineID, selectedSlot)) {
-        message.textContent = "This slot is already booked.";
+    if (isPastSlot(dateInput.value, selectedSlot)) {
+        message.textContent = "That slot has already started. Please choose a later time.";
         message.className = "error";
         displaySlots();
         return;
     }
-
-    const bookings = getBookings();
-    const duplicate = bookings.some(booking => booking.studentID === student.studentID && booking.machineID === machineID && booking.date === dateInput.value && booking.time === selectedSlot && booking.status === "Confirmed");
-    if (duplicate) {
-        message.textContent = "You already booked this slot.";
+    try {
+        const result = await SLWSApi.booking({machineID,date:dateInput.value,time:selectedSlot.slice(0,5)});
+        localStorage.setItem("activeBooking", JSON.stringify(result.booking));
+        message.textContent = "Booking confirmed. Scan your linked NFC card at the machine within 10 minutes of the slot start.";
+        message.className = "success";
+        setTimeout(function () { window.location.href = "dashboard.html"; }, 900);
+    } catch (error) {
+        message.textContent = error.message;
         message.className = "error";
-        return;
+        displaySlots();
     }
-
-    const bookingID = "BK" + Date.now().toString().slice(-6);
-    const booking = {
-        bookingID,
-        studentID: student.studentID,
-        studentName: student.name,
-        machineID,
-        date: dateInput.value,
-        time: selectedSlot,
-        status: "Confirmed"
-    };
-
-    bookings.push(booking);
-    saveBookings(bookings);
-    localStorage.setItem("activeBooking", JSON.stringify(booking));
-
-    message.textContent = "Booking confirmed!";
-    message.className = "success";
-    setTimeout(function () { window.location.href = "dashboard.html"; }, 1000);
 }
 
 function goBack() {
@@ -259,7 +248,7 @@ function goBack() {
 }
 
 function showReaderError() {
-    document.body.insertAdjacentHTML("beforeend", `<div class="reader-modal" role="alertdialog" aria-modal="true" aria-labelledby="readerErrorTitle"><div class="reader-modal-card"><p class="small-heading">Card reader unavailable</p><h2 id="readerErrorTitle">Connection to ID card reader failed</h2><p>We could not reach the ESP32 / PN532 bridge. Your student ID card has not been linked, so booking cannot continue.</p><button type="button" class="small-action" onclick="this.closest('.reader-modal').remove()">Understood</button></div></div>`);
+    document.body.insertAdjacentHTML("beforeend", `<div class="reader-modal" role="alertdialog" aria-modal="true" aria-labelledby="readerErrorTitle"><div class="reader-modal-card"><p class="small-heading">Card reader unavailable</p><h2 id="readerErrorTitle">Connection to ID card reader failed</h2><p>We could not reach the ESP32 / PN532 bridge. You can link the card later, but the relay will not start until it is verified at the booked machine.</p><button type="button" class="small-action" onclick="this.closest('.reader-modal').remove()">Understood</button></div></div>`);
 }
 
 displaySlots();

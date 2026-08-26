@@ -50,7 +50,7 @@
             </form>
         </section>
     </main>
-    <script src="app.js"></script><script src="script.js"></script><script>
+    <script src="app.js"></script><script src="remote.js"></script><script src="script.js"></script><script>
     const loginPasswordToggle = document.getElementById('loginPasswordToggle');
     loginPasswordToggle.addEventListener('click', () => {
         const hidden = passwordInput.type === 'password';
@@ -84,15 +84,9 @@
             const result = await fetch('/api/auth/google', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({accessToken: response.access_token})});
             const profile = await result.json();
             if (!result.ok) throw new Error(profile.error || 'Google sign-in could not be verified.');
-            const users = LaundryApp.getUsers();
-            let user = users.find(item => item.email === profile.email);
-            if (!user) {
-                user = {name: profile.name, studentID: profile.email.split('@')[0], email: profile.email, password: '', nfcLinked: false, nfcExempt: false, photo: profile.picture};
-                users.push(user);
-                LaundryApp.saveUsers(users);
-            }
+            const user = profile.user;
             localStorage.setItem('loggedInStudent', JSON.stringify(user));
-            location.href = 'dashboard.html';
+            location.href = user.role === 'admin' ? 'admin.html' : 'dashboard.html';
         } catch (error) {
             message.textContent = error.message || 'Google sign-in could not be completed.';
             message.className = 'message error';

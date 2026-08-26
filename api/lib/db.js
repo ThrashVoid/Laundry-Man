@@ -1,0 +1,52 @@
+import crypto from 'crypto';
+import { neon } from '@neondatabase/serverless';
+
+let schemaReady;
+const now = () => new Date().toISOString();
+
+export function sql() {
+  if (!process.env.DATABASE_URL) throw Object.assign(new Error('Database is not configured.'), { status: 503 });
+  return neon(process.env.DATABASE_URL);
+}
+
+export async function ensureSchema() {
+  if (schemaReady) return schemaReady;
+  schemaReady = (async () => {
+    const q = sql();
+    await q`CREATE TABLE IF NOT EXISTS users (
+      id TEXT PRIMARY KEY, email TEXT UNIQUE NOT NULL, name TEXT NOT NULL, student_id TEXT UNIQUE,
+      password_hash TEXT, role TEXT NOT NULL DEFAULT 'student', nfc_uid_hmac TEXT UNIQUE,
+      nfc_linked_at TIMESTAMPTZ, photo TEXT, nfc_exempt BOOLEAN NOT NULL DEFAULT FALSE,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )`;
+    await q`CREATE TABLE IF NOT EXISTS admin_allowlist (email TEXT PRIMARY KEY, added_at TIMESTAMPTZ NOT NULL DEFAULT NOW())`;
+    await q`CREATE TABLE IF NOT EXISTS machines (
+      id TEXT PRIMARY KEY, name TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'Available', note TEXT NOT NULL DEFAULT 'Ready to use',
+      running_until TIMESTAMPTZ, updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )`;
+    await q`CREATE TABLE IF NOT EXISTS app_settings (id INTEGER PRIMARY KEY CHECK (id=1), sunday_maintenance BOOLEAN NOT NULL DEFAULT TRUE, opening_hour INTEGER NOT NULL DEFAULT 8, closing_hour INTEGER NOT NULL DEFAULT 18, updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW())`;
+    await q`CREATE TABLE IF NOT EXISTS bookings (
+      id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id), machine_id TEXT NOT NULL REFERENCES machines(id),
+      booking_date DATE NOT NULL, start_time TIME NOT NULL, status TEXT NOT NULL DEFAULT 'Confirmed',
+      activated_at TIMESTAMPTZ, no_show_at TIMESTAMPTZ, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )`;
+    await q`CREATE UNIQUE INDEX IF NOT EXISTS one_active_machine_slot ON bookings(machine_id, booking_date, start_time) WHERE status IN ('Confirmed','Active')`;
+    await q`CREATE TABLE IF NOT EXISTS sessions (token_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id), expires_at TIMESTAMPTZ NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW())`;
+    await q`CREATE TABLE IF NOT EXISTS hardware_events (id TEXT PRIMARY KEY, device_id TEXT NOT NULL, event_type TEXT NOT NULL, payload JSONB NOT NULL DEFAULT '{}'::jsonb, occurred_at TIMESTAMPTZ NOT NULL, received_at TIMESTAMPTZ NOT NULL DEFAULT NOW())`;
+    await q`CREATE TABLE IF NOT EXISTS hardware_sync_state (device_id TEXT PRIMARY KEY, last_sync_at TIMESTAMPTZ, last_result TEXT, last_error TEXT, updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW())`;
+    await q`CREATE TABLE IF NOT EXISTS audit_events (id TEXT PRIMARY KEY, actor_id TEXT REFERENCES users(id), event_type TEXT NOT NULL, payload JSONB NOT NULL DEFAULT '{}'::jsonb, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW())`;
+    await q`INSERT INTO app_settings (id) VALUES (1) ON CONFLICT (id) DO NOTHING`;
+    const currentAdmins = await q`SELECT COUNT(*)::int AS count FROM admin_allowlist`;
+    if (Number(currentAdmins[0]?.count || 0) === 0) for (const email of adminEmails()) await q`INSERT INTO admin_allowlist (email) VALUES (${email}) ON CONFLICT (email) DO NOTHING`;
+    await q`INSERT INTO machines (id,name,status,note) VALUES
+      ('M01','Washing Machine','Available','Ready to use'),('M02','Washing Machine','Available','Ready to use'),('M03','Washing Machine','Available','Ready to use')
+      ON CONFLICT (id) DO NOTHING`;
+    const demoHash = crypto.scryptSync('student', process.env.SESSION_SECRET || process.env.OTP_SECRET || 'development-only', 64).toString('base64');
+    await q`INSERT INTO users (id,email,name,student_id,password_hash,nfc_exempt) VALUES ('demo-student','student@demo.local','Demo Student','student',${demoHash},TRUE) ON CONFLICT (email) DO NOTHING`;
+  })();
+  return schemaReady;
+}
+
+export function adminEmails() { return (process.env.ADMIN_EMAILS || 'hanif.25bce7994@vitapstudent.ac.in,nagesh.25bce7401@vitapstudent.ac.in').split(',').map(x => x.trim().toLowerCase()).filter(Boolean); }
+export const id = () => crypto.randomUUID();
+export const iso = now;

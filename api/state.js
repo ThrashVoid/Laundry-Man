@@ -1,0 +1,12 @@
+import { ensureSchema, sql } from './lib/db.js';
+import { requireUser, publicUser } from './lib/auth.js';
+import { method, fail } from './lib/http.js';
+export default async function handler(req,res){
+  if(!method(req,res,['GET'])) return; const user=await requireUser(req,res); if(!user) return;
+  try { await ensureSchema(); const q=sql(); const [machines,settings,bookings]=await Promise.all([
+    q`SELECT id,name,status,note,running_until FROM machines ORDER BY id`, q`SELECT sunday_maintenance,opening_hour,closing_hour FROM app_settings WHERE id=1`,
+    q`SELECT b.id,b.machine_id,b.booking_date,b.start_time,b.status,b.activated_at,b.no_show_at,u.student_id,u.name FROM bookings b JOIN users u ON u.id=b.user_id WHERE b.user_id=${user.id} ORDER BY b.booking_date DESC,b.start_time DESC`
+  ]);
+  res.status(200).json({user:publicUser(user),machines:machines.map(x=>({id:x.id,name:x.name,status:x.status,note:x.note,runningUntil:x.running_until})),settings:{sundayMaintenance:settings[0].sunday_maintenance,openingHour:settings[0].opening_hour,closingHour:settings[0].closing_hour},bookings:bookings.map(x=>({bookingID:x.id,machineID:x.machine_id,date:x.booking_date,time:String(x.start_time).slice(0,5),status:x.status,activatedAt:x.activated_at,noShowAt:x.no_show_at,studentID:x.student_id,studentName:x.name}))});
+  } catch(error){ fail(res,error); }
+}
