@@ -510,3 +510,18 @@ body{color:#e4fff2;background:radial-gradient(680px circle at var(--wallpaper-x)
 .machine-runtime{display:grid;gap:4px;color:#bce9ce!important;font-size:9px;font-weight:800;text-transform:uppercase;letter-spacing:.06em}.machine-runtime input,.machine-note-input{width:100%;min-height:38px;padding:8px 9px;border:1px solid rgba(123,244,180,.17);border-radius:10px;background:rgba(7,49,32,.8)!important;color:#eafff1!important;font:600 11px inherit}.machine-note-input{font-size:11px;letter-spacing:0;text-transform:none}
 @media (max-width:980px){.fleet-row-edit{grid-template-columns:minmax(0,1fr) auto}.fleet-summary{grid-column:1}.fleet-controls{grid-column:1 / -1;grid-template-columns:repeat(3,minmax(0,1fr))}.fleet-row-edit .icon-action{grid-column:2;grid-row:1}.account-actions{align-items:stretch}}
 @media (max-width:560px){.fleet-row-edit{grid-template-columns:minmax(0,1fr) auto}.fleet-summary{display:none}.fleet-controls{grid-template-columns:1fr}.fleet-row-edit .icon-action{grid-column:2;grid-row:1}.account-actions{display:grid;grid-template-columns:1fr}.account-actions .small-action{width:fit-content}.admin-access-row{padding:12px}.admin-identity strong{font-size:12px}}
+
+/* NFC reservation state — clear for administrators without exposing any card UID. */
+.booking-nfc-notice{display:block;margin-top:.25rem;color:#d4ff70!important;font-size:.72rem;font-weight:800;line-height:1.25}.account-chip.nfc-linked-chip{color:#d9ffeb!important;border-color:rgba(52,211,153,.38)!important;background:rgba(16,185,129,.14)!important}.account-chip.nfc-pending-chip{color:#fff3cc!important;border-color:rgba(251,191,36,.34)!important;background:rgba(245,158,11,.12)!important}
+
+/* Fleet editor: deliberately stack controls instead of squeezing native date
+   inputs into the same visual line as the machine identity. */
+.fleet-row-edit{grid-template-columns:minmax(0,1fr) 42px!important;gap:9px 12px!important;align-items:start!important;padding:14px!important}
+.fleet-row-edit .fleet-identity{grid-column:1;grid-row:1;min-height:46px}
+.fleet-row-edit .fleet-summary{grid-column:1;grid-row:2;align-self:start;padding-left:58px}
+.fleet-row-edit .fleet-controls{grid-column:1 / -1;grid-row:3;display:grid;grid-template-columns:minmax(0,.82fr) minmax(0,1.18fr)!important;gap:8px!important;align-items:end!important}
+.fleet-row-edit .machine-runtime{min-width:0}
+.fleet-row-edit .machine-runtime input{min-width:0!important;max-width:100%;font-size:10px!important}
+.fleet-row-edit .machine-note-input{grid-column:1 / -1;min-width:0!important}
+.fleet-row-edit .icon-action{grid-column:2!important;grid-row:1 / span 2!important;align-self:center!important;justify-self:end;width:42px;min-width:42px!important;height:42px;padding:0!important}
+@media (max-width:560px){.fleet-row-edit .fleet-controls{grid-template-columns:1fr!important}.fleet-row-edit .machine-note-input{grid-column:auto}.fleet-row-edit .fleet-summary{display:block;padding-left:0}}

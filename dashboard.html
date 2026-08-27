@@ -175,6 +175,9 @@
         if (studentBookings.length === 0) return;
 
         const latest = studentBookings[studentBookings.length - 1];
+        const nfcNotice = latest.nfcRequired
+            ? `<p class="booking-nfc-notice">NFC card not linked — link it before ${new Date(latest.nfcDeadline).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })} or this slot will be released.</p>`
+            : `<p class="booking-nfc-notice">NFC card ready — scan it at the machine within the first 10 minutes of the slot.</p>`;
         bookingBox.innerHTML = `
             <div class="booking-detail">
                 <div class="booking-token">
@@ -184,7 +187,7 @@
                 <div class="booking-meta"><span class="label">Machine</span><span>${latest.machineID}</span></div>
                 <div class="booking-meta"><span class="label">Date</span><span>${latest.date}</span></div>
                 <div class="booking-meta"><span class="label">Time</span><span>${latest.time}</span></div>
-            </div>`;
+            </div>${nfcNotice}`;
     }
 
     document.getElementById("switchUserButton").addEventListener("click", function () {

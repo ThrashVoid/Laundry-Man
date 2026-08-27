@@ -52,7 +52,7 @@
 
             <div class="booking-section nfc-link-panel" id="nfcLinkPanel" hidden>
                 <div class="booking-section-title">
-                    <div><label class="form-label">Link your NFC card</label><p class="nfc-link-copy">Link your card once. At your booked machine, the PN532 reader verifies it during the first 10 minutes and then enables the relay.</p></div>
+                    <div><label class="form-label">Link your NFC card</label><p class="nfc-link-copy">You can reserve from anywhere. Link your card once before the 10-minute deadline shown on an unlinked reservation; the PN532 then verifies it during the first 10 minutes of the slot before enabling the relay.</p></div>
                     <button type="button" class="nfc-button compact-nfc" id="linkBookingNfc">Find reader &amp; scan card</button>
                 </div>
                 <p id="bookingNfcStatus" class="nfc-status" aria-live="polite"></p>
@@ -233,7 +233,9 @@ async function confirmBooking() {
     try {
         const result = await SLWSApi.booking({machineID,date:dateInput.value,time:selectedSlot.slice(0,5)});
         localStorage.setItem("activeBooking", JSON.stringify(result.booking));
-        message.textContent = "Booking confirmed. Scan your linked NFC card at the machine within 10 minutes of the slot start.";
+        message.textContent = result.booking.nfcRequired
+            ? "Booking confirmed. Link your NFC card before the deadline shown in your dashboard, or this reservation will be released automatically."
+            : "Booking confirmed. Scan your linked NFC card at the machine within the first 10 minutes of the slot start.";
         message.className = "success";
         setTimeout(function () { window.location.href = "dashboard.html"; }, 900);
     } catch (error) {
