@@ -202,6 +202,9 @@
     displayBookings();
     SLWSApi.state().then(state => {
         student = state.user; localStorage.setItem('loggedInStudent', JSON.stringify(student));
+        if (student.role === 'admin' && new URLSearchParams(location.search).get('view') !== 'student') {
+            location.replace('admin.html'); return;
+        }
         LaundryApp.saveMachines(state.machines); LaundryApp.saveSettings(state.settings); LaundryApp.saveBookings(state.bookings);
         document.getElementById("studentName").textContent = student.name;
         document.getElementById("studentID").textContent = student.studentID;
