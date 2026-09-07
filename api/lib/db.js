@@ -41,6 +41,7 @@ export async function ensureSchema() {
     await q`INSERT INTO app_settings (id) VALUES (1) ON CONFLICT (id) DO NOTHING`;
     const currentAdmins = await q`SELECT COUNT(*)::int AS count FROM admin_allowlist`;
     if (Number(currentAdmins[0]?.count || 0) === 0) for (const email of adminEmails()) await q`INSERT INTO admin_allowlist (email) VALUES (${email}) ON CONFLICT (email) DO NOTHING`;
+    await applyRequestedAdminGrant(q);
     await q`INSERT INTO machines (id,name,status,note) VALUES
       ('M01','Washing Machine','Available','Ready to use'),('M02','Washing Machine','Available','Ready to use'),('M03','Washing Machine','Available','Ready to use')
       ON CONFLICT (id) DO NOTHING`;
@@ -50,7 +51,37 @@ export async function ensureSchema() {
   return schemaReady;
 }
 
-export function adminEmails() { return (process.env.ADMIN_EMAILS || 'hanif.25bce7994@vitapstudent.ac.in,nagesh.25bce7401@vitapstudent.ac.in').split(',').map(x => x.trim().toLowerCase()).filter(Boolean); }
+export function adminEmails() { return (process.env.ADMIN_EMAILS || 'hanif.25bce7994@vitapstudent.ac.in,nagesh.25bce7401@vitapstudent.ac.in,nagarakshitha25bce7673@vitapstudent.ac.in').split(',').map(x => x.trim().toLowerCase()).filter(Boolean); }
+
+// Explicit owner-requested repair. The audit marker and grant are one atomic
+// statement, so retries/concurrent cold starts cannot replay the grant after
+// an administrator intentionally removes it. Google verification stays required.
+export async function applyRequestedAdminGrant(q) {
+  const email = 'nagarakshitha25bce7673@vitapstudent.ac.in';
+  const migrationId = 'migration:2026-09-07:requested-admin-grant';
+  const result = await q`
+    WITH migration AS (
+      INSERT INTO audit_events(id,actor_id,event_type,payload)
+      VALUES (${migrationId},NULL,'admin.backend_grant',${JSON.stringify({ email, reason: 'Owner-requested administrator repair' })}::jsonb)
+      ON CONFLICT(id) DO NOTHING RETURNING id
+    ), granted AS (
+      INSERT INTO admin_allowlist(email)
+      SELECT ${email} FROM migration
+      ON CONFLICT(email) DO NOTHING RETURNING email
+    ), promoted AS (
+      UPDATE users SET role='admin',updated_at=NOW()
+      WHERE LOWER(TRIM(email))=${email} AND EXISTS (SELECT 1 FROM migration)
+      RETURNING id
+    )
+    SELECT (SELECT COUNT(*)::int FROM migration) AS applied,
+      (SELECT COUNT(*)::int FROM granted) AS grants_added,
+      (SELECT COUNT(*)::int FROM promoted) AS users_updated
+  `;
+  if (Number(result[0]?.applied) === 1) console.info('admin.backend_grant applied', {
+    migrationId, grantsAdded: Number(result[0].grants_added), usersUpdated: Number(result[0].users_updated)
+  });
+  return result[0];
+}
 export const id = () => crypto.randomUUID();
 export const iso = now;
 
