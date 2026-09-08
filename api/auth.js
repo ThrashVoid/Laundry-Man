@@ -19,6 +19,58 @@ const decodeOtp = token => {
   return JSON.parse(Buffer.concat([decipher.update(Buffer.from(encryptedValue, 'base64url')), decipher.final()]).toString('utf8'));
 };
 
+const googleError = (message, status, code) => Object.assign(new Error(message), { status, code });
+async function googleJson(url, options, stage) {
+  for (let attempt = 0; attempt < 2; attempt++) {
+    let response, data;
+    try {
+      response = await fetch(url, { ...options, signal: AbortSignal.timeout(8000) });
+      data = await response.json().catch(() => null);
+    } catch {
+      if (!attempt) continue;
+      console.warn('google.verify_failed', { stage, reason: 'network_or_timeout' });
+      throw googleError('Google verification is temporarily unreachable. Please try Google sign-in again.', 503, 'GOOGLE_UNREACHABLE');
+    }
+    if ((response.status === 429 || response.status >= 500) && !attempt) continue;
+    if (!response.ok) {
+      // Do not log URLs, tokens, provider descriptions, email addresses, or bodies.
+      const known = ['invalid_token', 'invalid_request', 'access_denied'];
+      console.warn('google.verify_failed', { stage, upstreamStatus: response.status,
+        reason: known.includes(data?.error) ? data.error : 'provider_rejected' });
+      if (response.status === 429 || response.status >= 500) throw googleError('Google verification is temporarily busy. Please try again shortly.', 503, 'GOOGLE_BUSY');
+      throw googleError('Google rejected this sign-in token or it has expired. Click Continue with Google to start a fresh sign-in.', 401, 'GOOGLE_TOKEN_REJECTED');
+    }
+    if (!data || typeof data !== 'object') throw googleError('Google returned an incomplete verification response. Please try again.', 502, 'GOOGLE_INVALID_RESPONSE');
+    return data;
+  }
+}
+
+export async function verifyGoogleIdentity({ credential, accessToken } = {}) {
+  const clientId = process.env.GOOGLE_CLIENT_ID?.trim();
+  if (!clientId) throw googleError('Google Sign-In is not configured yet.', 503, 'GOOGLE_NOT_CONFIGURED');
+  const token = accessToken || credential;
+  if (typeof token !== 'string' || !token.trim() || token.length > 16384 || /\s/.test(token)) {
+    throw googleError('Google did not return a valid sign-in token. Please start Google sign-in again.', 400, 'GOOGLE_TOKEN_MISSING');
+  }
+  // Same access-token introspection transport as Google's official Node client.
+  const options = accessToken
+    ? { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8', Authorization: `Bearer ${token}` } }
+    : { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' }, body: new URLSearchParams({ id_token: token }).toString() };
+  const claims = await googleJson('https://oauth2.googleapis.com/tokeninfo', options, 'tokeninfo');
+  if (claims.aud !== clientId) throw googleError('Google sign-in configuration does not match this website. Please contact support.', 403, 'GOOGLE_CLIENT_MISMATCH');
+  if ((claims.exp && Number(claims.exp) <= Date.now() / 1000) || (claims.expires_in !== undefined && Number(claims.expires_in) <= 0)) {
+    throw googleError('Google sign-in expired. Please click Continue with Google again.', 401, 'GOOGLE_TOKEN_EXPIRED');
+  }
+  const profile = accessToken
+    ? await googleJson('https://openidconnect.googleapis.com/v1/userinfo', { headers: { Authorization: `Bearer ${token}` } }, 'userinfo')
+    : claims;
+  if (!profile.sub || (claims.sub && claims.sub !== profile.sub)) throw googleError('Google account verification did not match. Please sign in again.', 401, 'GOOGLE_ACCOUNT_MISMATCH');
+  if ((profile.email_verified !== true && profile.email_verified !== 'true') || !isUniversityEmail(profile.email)) {
+    throw googleError('Use a verified @vitapstudent.ac.in Google account.', 403, 'GOOGLE_UNIVERSITY_REQUIRED');
+  }
+  return { email: profile.email, name: profile.name || profile.email.split('@')[0], picture: profile.picture || '' };
+}
+
 export default async function handler(req, res) {
   const action = endpoint(req);
   if (action === 'config') return res.status(200).json({ googleClientId: process.env.GOOGLE_CLIENT_ID || '' });
@@ -60,8 +112,9 @@ export default async function handler(req, res) {
   if (action === 'google') {
     if (!method(req, res, ['POST'])) return;
     try {
-      if (!process.env.GOOGLE_CLIENT_ID) throw Object.assign(new Error('Google Sign-In is not configured yet.'), { status: 503 });
-      const { credential, accessToken } = body(req); const tokenUrl = accessToken ? `https://oauth2.googleapis.com/tokeninfo?access_token=${encodeURIComponent(accessToken)}` : `https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(credential || '')}`; const response = await fetch(tokenUrl); if (!response.ok) throw Object.assign(new Error('Google identity could not be verified.'), { status: 401 }); const profile = await response.json(); if (profile.aud !== process.env.GOOGLE_CLIENT_ID || (profile.email_verified !== 'true' && profile.email_verified !== true) || !isUniversityEmail(profile.email)) throw Object.assign(new Error('Use a verified @vitapstudent.ac.in Google account.'), { status: 403 }); let details = {}; if (accessToken) { const userInfo = await fetch('https://openidconnect.googleapis.com/v1/userinfo', { headers: { Authorization: `Bearer ${accessToken}` } }); if (userInfo.ok) details = await userInfo.json(); } const user = await upsertGoogleUser({ email: profile.email, name: details.name || profile.name || profile.email.split('@')[0], picture: details.picture || profile.picture || '' }); await createSession(res, user, 'google'); return res.status(200).json({ user: publicUser(user) });
+      const profile = await verifyGoogleIdentity(body(req));
+      const user = await upsertGoogleUser(profile); await createSession(res, user, 'google');
+      return res.status(200).json({ user: publicUser(user) });
     } catch (error) { return fail(res, error); }
   }
   return res.status(404).json({ error: 'Authentication endpoint not found.' });
