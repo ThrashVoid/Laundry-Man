@@ -37,6 +37,8 @@ export async function ensureSchema() {
     await q`ALTER TABLE sessions ADD COLUMN IF NOT EXISTS auth_method TEXT NOT NULL DEFAULT 'manual'`;
     await q`CREATE TABLE IF NOT EXISTS hardware_events (id TEXT PRIMARY KEY, device_id TEXT NOT NULL, event_type TEXT NOT NULL, payload JSONB NOT NULL DEFAULT '{}'::jsonb, occurred_at TIMESTAMPTZ NOT NULL, received_at TIMESTAMPTZ NOT NULL DEFAULT NOW())`;
     await q`CREATE TABLE IF NOT EXISTS hardware_sync_state (device_id TEXT PRIMARY KEY, last_sync_at TIMESTAMPTZ, last_result TEXT, last_error TEXT, updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW())`;
+    await q`ALTER TABLE hardware_sync_state ADD COLUMN IF NOT EXISTS requested_revision TEXT,
+      ADD COLUMN IF NOT EXISTS installed_revision TEXT, ADD COLUMN IF NOT EXISTS last_upload_at TIMESTAMPTZ`;
     await q`CREATE TABLE IF NOT EXISTS audit_events (id TEXT PRIMARY KEY, actor_id TEXT REFERENCES users(id), event_type TEXT NOT NULL, payload JSONB NOT NULL DEFAULT '{}'::jsonb, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW())`;
     await q`INSERT INTO app_settings (id) VALUES (1) ON CONFLICT (id) DO NOTHING`;
     const currentAdmins = await q`SELECT COUNT(*)::int AS count FROM admin_allowlist`;
