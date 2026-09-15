@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en">
-<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"><meta name="theme-color" content="#F8F9FC"><title>Smart Laundry — Create Account</title><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="auth.css"><link rel="stylesheet" href="theme-light.css"><script src="app-shell.js" defer></script></head>
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"><meta name="theme-color" content="#F8F9FC"><title>Smart Laundry — Create Account</title><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="auth.css"><link rel="stylesheet" href="theme-light.css?v=ui3"><script src="app-shell.js" defer></script></head>
 <body class="auth-page login-page signup-page">
 <div class="auth-reveal-field" aria-hidden="true"><span class="auth-green-rays"></span><span class="auth-reveal-orb auth-reveal-orb-one"></span><span class="auth-reveal-orb auth-reveal-orb-two"></span><span class="auth-cursor-lens"></span><span class="auth-cursor-trails" id="authCursorTrails"></span></div>
 <main class="auth-shell auth-glow-shell">
@@ -14,5 +14,5 @@ nfcButton.addEventListener('click',async()=>{ nfcButton.disabled=true; nfcButton
 form.addEventListener('submit',async event=>{ event.preventDefault(); const studentID=idInput.value.trim(), email=emailInput.value.trim(), password=passwordInput.value; if(!studentID||!email||!password){message.textContent='Please complete all fields.';message.className='message error';return;} try { const result=await SLWSApi.signup({studentID,email,password,name:studentID}); if(nfcButton.dataset.uid){ await SLWSApi.nfcLink(nfcButton.dataset.uid); result.user.nfcLinked=true; } localStorage.setItem('loggedInStudent',JSON.stringify(result.user)); message.textContent=result.user.nfcLinked?'Account and card linked successfully.':'Account created. Link your student ID card before booking.';message.className='message success';setTimeout(()=>window.location.href='dashboard.html',700); } catch(error){ message.textContent=error.message;message.className='message error'; } });
 function showReaderError(){document.body.insertAdjacentHTML('beforeend',`<div class="reader-modal" role="alertdialog" aria-modal="true" aria-labelledby="readerErrorTitle"><div class="reader-modal-card"><p class="small-heading">Card reader unavailable</p><h2 id="readerErrorTitle">Connection to ID card reader failed</h2><p>We could not reach the ESP32 / PN532 bridge. Your student ID card has not been linked.</p><button type="button" class="small-action" onclick="this.closest('.reader-modal').remove()">Understood</button></div></div>`);}
 </script>
-<script src="motion.js" defer></script>
+<script src="motion.js?v=ui3" defer></script>
 </body></html>
