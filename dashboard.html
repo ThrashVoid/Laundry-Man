@@ -67,6 +67,14 @@
             </div>
         </section>
 
+        <section class="alert-panel" aria-labelledby="alertHeading">
+            <div class="section-header">
+                <div><p class="small-heading">Live alerts</p><h2 id="alertHeading">What needs your attention</h2></div>
+                <button class="small-action" id="enableAlerts" type="button">Enable device alerts</button>
+            </div>
+            <div id="alertList" class="alert-list" aria-live="polite"></div>
+        </section>
+
         <section id="machinesSection" aria-labelledby="machineHeading">
             <div class="section-header">
                 <div>
@@ -114,8 +122,8 @@
         <section aria-labelledby="recentHeading">
             <div class="section-header">
                 <div>
-                    <p class="small-heading">Activity</p>
-                    <h2 id="recentHeading">Recent booking</h2>
+                    <p class="small-heading">Live laundry tracking</p>
+                    <h2 id="recentHeading">Booking ticket</h2>
                 </div>
             </div>
             <div class="booking-box" id="bookingBox">
@@ -131,6 +139,7 @@
     <script src="app.js"></script>
     <script src="remote.js"></script>
     <script src="ble.js"></script>
+    <script src="tracking.js"></script>
     <script>
     const storedStudent = localStorage.getItem("loggedInStudent");
     if (!storedStudent) window.location.href = "index.html";
@@ -149,6 +158,7 @@
     }
 
     const loadBookings = LaundryApp.getBookings;
+    const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 
     function displayMachines() {
         const machines = LaundryApp.refreshMachineRuntime();
@@ -162,33 +172,58 @@
 
     function displayBookings() {
         const bookings = loadBookings();
-        const studentBookings = bookings.filter(booking => booking.studentID === student.studentID && booking.status === "Confirmed");
+        const studentBookings = bookings.filter(booking => !booking.studentID || booking.studentID === student.studentID).sort((a,b) => `${b.date}T${b.time}`.localeCompare(`${a.date}T${a.time}`));
         document.getElementById("totalBookings").textContent = studentBookings.length;
-
-        const activeBooking = localStorage.getItem("activeBooking");
-        if (activeBooking) {
-            const booking = JSON.parse(activeBooking);
-            if (booking.studentID === student.studentID) document.getElementById("activeToken").textContent = booking.bookingID;
-        }
-
         const bookingBox = document.getElementById("bookingBox");
-        if (studentBookings.length === 0) return;
-
-        const latest = studentBookings[studentBookings.length - 1];
-        const nfcNotice = latest.nfcRequired
-            ? `<p class="booking-nfc-notice">NFC card not linked — link it before ${new Date(latest.nfcDeadline).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })} or this slot will be released.</p>`
-            : `<p class="booking-nfc-notice">NFC card ready — scan it at the machine within the first 10 minutes of the slot.</p>`;
+        const latest = studentBookings[0];
+        if (!latest) {
+            document.getElementById("activeToken").textContent = '—';
+            document.getElementById("waitTime").textContent = '—';
+            bookingBox.innerHTML = '<div class="empty-booking"><div class="empty-icon" aria-hidden="true">≡</div><h3>No bookings yet</h3><p>Book a laundry slot to see its progress here.</p></div>';
+            displayAlerts([]);
+            return;
+        }
+        const tracking = SLWSTracking.trackingFor(latest);
+        document.getElementById("activeToken").textContent = latest.bookingID;
+        const minutes = Math.max(0, Math.round((SLWSTracking.startTime(latest) - Date.now()) / 60000));
+        document.getElementById("waitTime").textContent = latest.status === 'Active' ? 'Running' : latest.status === 'Completed' ? 'Done' : minutes > 0 ? `${minutes} min` : 'Ready';
+        const total = Number(latest.extraCharge || 0) + Number(latest.emergencyFee || 0);
+        const progress = tracking.steps.map((step, index) => `<li class="${index < tracking.activeStep ? 'done' : index === tracking.activeStep ? 'current' : ''}"><span>${index < tracking.activeStep ? '✓' : index + 1}</span><b>${esc(step.label)}</b></li>`).join('');
         bookingBox.innerHTML = `
-            <div class="booking-detail">
+            <article class="booking-ticket ${esc(tracking.state)}">
+              <header class="ticket-head"><div><span class="label">Booking token</span><strong>${esc(latest.bookingID)}</strong></div><span class="ticket-status">${esc(tracking.title)}</span></header>
+              <ol class="tracking-steps">${progress}</ol>
+              <p class="tracking-detail">${esc(tracking.detail)}</p>
+              <div class="booking-detail">
                 <div class="booking-token">
-                    <span class="label">Booking token</span>
-                    <strong>${latest.bookingID}</strong>
+                    <span class="label">Machine</span><strong>${esc(latest.machineID)}</strong>
                 </div>
-                <div class="booking-meta"><span class="label">Machine</span><span>${latest.machineID}</span></div>
-                <div class="booking-meta"><span class="label">Date</span><span>${latest.date}</span></div>
-                <div class="booking-meta"><span class="label">Time</span><span>${latest.time}</span></div>
-            </div>${nfcNotice}`;
+                <div class="booking-meta"><span class="label">Date</span><span>${esc(latest.date)}</span></div>
+                <div class="booking-meta"><span class="label">Time</span><span>${esc(latest.time)}</span></div>
+                <div class="booking-meta"><span class="label">Load</span><span>${latest.weight ? `${esc(latest.weight)} kg` : 'Not specified'}</span></div>
+                <div class="booking-meta"><span class="label">Extra charges</span><span>${total ? `₹${total}` : 'None'}</span></div>
+              </div>
+              <footer class="ticket-foot"><span>Keep this token for support</span><button type="button" class="small-action" onclick="navigator.clipboard?.writeText('${esc(latest.bookingID)}')">Copy token</button></footer>
+            </article>`;
+        displayAlerts(studentBookings);
     }
+
+    function displayAlerts(bookings) {
+        const alerts = SLWSTracking.alertsFor(bookings);
+        const list = document.getElementById('alertList');
+        list.innerHTML = alerts.length ? alerts.map(alert => `<article class="laundry-alert ${alert.level}"><span class="alert-dot" aria-hidden="true"></span><div><strong>${esc(alert.title)}</strong><p>${esc(alert.message)}</p></div><span class="alert-token">${esc(alert.bookingID)}</span></article>`).join('') : '<p class="alert-empty">You’re all caught up. New booking and machine updates will appear here.</p>';
+        if ('Notification' in window && Notification.permission === 'granted' && alerts[0]) {
+            const key = `slws-alert-${alerts[0].bookingID}-${alerts[0].title}`;
+            if (!sessionStorage.getItem(key)) { new Notification(alerts[0].title, { body: alerts[0].message, tag: key }); sessionStorage.setItem(key, '1'); }
+        }
+    }
+
+    document.getElementById('enableAlerts').addEventListener('click', async event => {
+        if (!('Notification' in window)) { event.currentTarget.textContent = 'Not supported'; return; }
+        const permission = await Notification.requestPermission();
+        event.currentTarget.textContent = permission === 'granted' ? 'Device alerts enabled' : 'Alerts blocked';
+        displayBookings();
+    });
 
     document.getElementById("switchUserButton").addEventListener("click", function () {
         SLWSApi.logout().finally(() => { LaundryApp.clearSession(); window.location.href = "index.html?switch=1"; });

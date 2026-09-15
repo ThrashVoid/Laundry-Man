@@ -26,6 +26,9 @@ The current build is a polished, local-first prototype. It is deliberately struc
 - Booking conflict and duplicate-booking protection
 - Sunday maintenance policy with booking blocked on Sundays
 - Active booking token and recent booking summary
+- Live five-step laundry tracking from booking through collection
+- Action alerts for NFC deadlines, slot readiness, active cycles, completion, and no-shows
+- Booking tickets with machine, date, time, weight, charges, and copyable support token
 - Account actions: **Switch user** and **Logout**
 - Built-in **Support** page for booking, machine, account, and NFC complaints
 - Prefilled support-email handoff, including the student’s registration number and reply-to email
@@ -122,6 +125,8 @@ Before a campus deployment, move authentication, booking validation, administrat
 - [ ] Booking-history view and cancellation flow for students
 - [ ] Clear loading, empty, error, and offline states across every page
 - [ ] Accessibility audit: keyboard navigation, contrast, screen-reader labels
+- [x] Light professional visual theme and responsive tracking ticket
+- [x] In-app and opt-in browser alerts derived from authoritative booking status
 
 ### Phase 2 — Real data and security
 
@@ -142,6 +147,7 @@ Before a campus deployment, move authentication, booking validation, administrat
 - [ ] Replace the current reader-failure placeholder with a verified bridge call
 - [ ] Display real machine telemetry and availability
 - [ ] Record machine cycles, faults, maintenance state, and usage history
+- [x] Protocol-2 signed schedule transport and explicit protocol-1 upgrade warning
 
 ### Phase 4 — Android app
 

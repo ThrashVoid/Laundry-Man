@@ -32,6 +32,10 @@ export async function ensureSchema() {
     )`;
     // This migration keeps databases created by earlier SLWS builds compatible.
     await q`ALTER TABLE bookings ADD COLUMN IF NOT EXISTS nfc_deadline TIMESTAMPTZ`;
+    await q`ALTER TABLE bookings ADD COLUMN IF NOT EXISTS laundry_weight NUMERIC(5,2),
+      ADD COLUMN IF NOT EXISTS extra_charge INTEGER NOT NULL DEFAULT 0,
+      ADD COLUMN IF NOT EXISTS emergency_booking BOOLEAN NOT NULL DEFAULT FALSE,
+      ADD COLUMN IF NOT EXISTS emergency_fee INTEGER NOT NULL DEFAULT 0`;
     await q`CREATE UNIQUE INDEX IF NOT EXISTS one_active_machine_slot ON bookings(machine_id, booking_date, start_time) WHERE status IN ('Confirmed','Active')`;
     await q`CREATE TABLE IF NOT EXISTS sessions (token_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id), expires_at TIMESTAMPTZ NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW())`;
     await q`ALTER TABLE sessions ADD COLUMN IF NOT EXISTS auth_method TEXT NOT NULL DEFAULT 'manual'`;

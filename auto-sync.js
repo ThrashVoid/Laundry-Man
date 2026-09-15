@@ -14,7 +14,7 @@
         check(); publish('syncing', 'Checking controller and uploading pending events…');
         const info = await ble.identify(); check();
         if (info.protocol !== 2 || !info.capabilities?.includes('auto_sync_v1')) {
-          enabled = false; publish('firmware-required', 'Update the ESP32 to the automatic-sync firmware before syncing.'); return;
+          enabled = false; publish('firmware-required', `ESP32 protocol ${info.protocol || 1} is outdated. Flash firmware/slws_secure_controller (protocol 2); schedule sync is blocked to protect signed bookings.`); return;
         }
         if (!info.sdReady) throw new Error('Controller SD card is unavailable. Check the card and reconnect.');
         const events = await ble.pullHardwareEvents(); check();

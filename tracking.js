@@ -1,0 +1,45 @@
+/* Shared laundry lifecycle helpers. Pure functions keep status UI testable. */
+(function (root) {
+  const steps = [
+    { key: 'booked', label: 'Booked' },
+    { key: 'verified', label: 'Card ready' },
+    { key: 'ready', label: 'Ready to start' },
+    { key: 'washing', label: 'Washing' },
+    { key: 'complete', label: 'Complete' }
+  ];
+
+  const startTime = booking => new Date(`${booking.date}T${String(booking.time).slice(0, 5)}:00+05:30`).getTime();
+
+  function trackingFor(booking, now = Date.now()) {
+    if (!booking) return { state: 'none', title: 'No active laundry', detail: 'Book a slot to begin tracking.', activeStep: -1, steps };
+    if (booking.status === 'Cancelled') return { state: 'cancelled', title: 'Booking cancelled', detail: 'This reservation is no longer active.', activeStep: 0, steps };
+    if (booking.status === 'NoShow') return { state: 'no-show', title: 'Slot missed', detail: 'The machine was released because the start window expired.', activeStep: 2, steps };
+    if (booking.status === 'Completed') return { state: 'complete', title: 'Laundry complete', detail: 'Your cycle has finished. Please collect your clothes.', activeStep: 4, steps };
+    if (booking.status === 'Active') return { state: 'washing', title: 'Wash in progress', detail: `${booking.machineID} is running your cycle.`, activeStep: 3, steps };
+
+    const begins = startTime(booking);
+    const minutes = Math.round((begins - now) / 60000);
+    if (booking.nfcRequired) return {
+      state: 'needs-card', title: 'Link your card',
+      detail: booking.nfcDeadline ? `Link NFC before ${new Date(booking.nfcDeadline).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}.` : 'Link NFC before the reservation deadline.',
+      activeStep: 0, steps
+    };
+    if (minutes > 10) return { state: 'scheduled', title: 'Booking confirmed', detail: `Starts in about ${minutes} minutes on ${booking.machineID}.`, activeStep: 1, steps };
+    return { state: 'ready', title: 'Ready to start', detail: `Scan your linked card at ${booking.machineID} now.`, activeStep: 2, steps };
+  }
+
+  function alertsFor(bookings, now = Date.now()) {
+    const alerts = [];
+    for (const booking of bookings || []) {
+      const tracking = trackingFor(booking, now);
+      if (tracking.state === 'needs-card') alerts.push({ level: 'warning', title: 'NFC action required', message: tracking.detail, bookingID: booking.bookingID });
+      if (tracking.state === 'ready') alerts.push({ level: 'urgent', title: 'Your slot is ready', message: tracking.detail, bookingID: booking.bookingID });
+      if (tracking.state === 'washing') alerts.push({ level: 'info', title: 'Cycle running', message: tracking.detail, bookingID: booking.bookingID });
+      if (tracking.state === 'complete') alerts.push({ level: 'success', title: 'Collect your laundry', message: tracking.detail, bookingID: booking.bookingID });
+      if (tracking.state === 'no-show') alerts.push({ level: 'warning', title: 'Booking marked no-show', message: tracking.detail, bookingID: booking.bookingID });
+    }
+    return alerts.slice(0, 5);
+  }
+
+  root.SLWSTracking = { steps, startTime, trackingFor, alertsFor };
+})(typeof window === 'undefined' ? globalThis : window);

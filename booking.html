@@ -335,16 +335,15 @@ async function confirmBooking() {
         const result = await SLWSApi.booking({
             machineID,
             date: dateInput.value,
-            time: selectedSlot.slice(0, 5)
+            time: selectedSlot.slice(0, 5),
+            weight: weight || null,
+            emergencyBooking: emergencyBooking.checked
         });
 
         /* Keep the original active booking */
         const booking = {
             ...result.booking,
-            weight: weight || null,
-            extraCharge: charges.extraCharge,
-            emergencyBooking: emergencyBooking.checked,
-            emergencyFee
+            studentID: student.studentID
         };
 
         localStorage.setItem(
