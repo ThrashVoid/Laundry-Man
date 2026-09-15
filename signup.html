@@ -15,4 +15,5 @@ form.addEventListener('submit',async event=>{ event.preventDefault(); const stud
 function showReaderError(){document.body.insertAdjacentHTML('beforeend',`<div class="reader-modal" role="alertdialog" aria-modal="true" aria-labelledby="readerErrorTitle"><div class="reader-modal-card"><p class="small-heading">Card reader unavailable</p><h2 id="readerErrorTitle">Connection to ID card reader failed</h2><p>We could not reach the ESP32 / PN532 bridge. Your student ID card has not been linked.</p><button type="button" class="small-action" onclick="this.closest('.reader-modal').remove()">Understood</button></div></div>`);}
 </script>
 <script src="motion.js" defer></script>
+<script type="module" src="speed-insights.js"></script>
 </body></html>
