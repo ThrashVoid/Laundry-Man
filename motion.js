@@ -35,21 +35,10 @@
     });
   };
 
-  // First-visit opening screen: intentionally brief and omitted after the first page load.
+  // Remove the retired cinematic splash immediately so navigation stays on the
+  // same light product canvas without flashing the old green theme.
   const splash = document.getElementById("openingSplash");
-  if (splash) {
-    const seen = sessionStorage.getItem("slwsOpeningSeen") === "1";
-    const dismiss = () => {
-      splash.classList.add("is-leaving");
-      window.setTimeout(() => splash.remove(), reduce ? 0 : 440);
-    };
-    if (seen || reduce) {
-      splash.remove();
-    } else {
-      sessionStorage.setItem("slwsOpeningSeen", "1");
-      window.setTimeout(dismiss, 1950);
-    }
-  }
+  if (splash) splash.remove();
 
   if (!reduce) {
     const entrants = document.querySelectorAll(
@@ -201,11 +190,7 @@
     });
   }
 
-  // Shared green loader, theme switch and cursor-led depth field.
-  if (!document.getElementById('openingSplash')) {
-    document.body.insertAdjacentHTML('afterbegin','<div class="page-loader" aria-hidden="true"><span></span></div>');
-    window.setTimeout(() => document.querySelector('.page-loader')?.classList.add('is-done'), 380);
-  }
+  // No full-page loader: it caused a green flash between otherwise light pages.
   if (!coarse && !reduce) document.addEventListener('pointermove',event=>{document.body.style.setProperty('--wallpaper-x',event.clientX+'px');document.body.style.setProperty('--wallpaper-y',event.clientY+'px');},{passive:true});
   window.SmartMotion = {animate:wa,schedule,reduced:reduce};
 })();
