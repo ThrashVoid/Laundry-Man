@@ -30,3 +30,7 @@ html body.login-page input,html body.auth-page input{color:#172033!important;bac
 html body.login-page #loginButton,html body.auth-page .primary-button{color:#fff!important;background:#315fbd!important;border-color:#315fbd!important}
 html body.login-page .auth-point{color:#344054!important;background:#fff!important;border-color:#cbd6e6!important}
 html body.login-page .google-login{color:#344054!important;background:#fff!important;border-color:#cfd8e6!important}
+html body.login-page .google-fallback-button{color:#344054!important;background:#fff!important;border-color:#cfd8e6!important}
+html body.login-page .field-icon,html body.login-page .password-toggle{color:#315fbd!important;stroke:#315fbd!important}
+html body.login-page .auth-system-status span{background:#315fbd!important;box-shadow:0 0 0 4px rgba(49,95,189,.12)!important}
+html body.login-page .opening-splash{background:radial-gradient(50% 62% at 50% 44%,rgba(138,172,235,.3),transparent 64%),radial-gradient(90% 80% at 12% 96%,rgba(36,75,152,.48),transparent 72%),#10264e!important}
