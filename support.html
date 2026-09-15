@@ -6,6 +6,8 @@
   <meta name="theme-color" content="#dff2ff">
   <title>Smart Laundry — Support</title>
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="theme-light.css">
+  <script src="app-shell.js" defer></script>
 </head>
 <body class="booking-page">
   <nav class="navbar" aria-label="Primary navigation">
@@ -27,6 +29,10 @@
         <div class="booking-section"><label class="form-label" for="supportMessage">Describe the issue</label><textarea id="supportMessage" required maxlength="1800" placeholder="Include any useful details, such as your booking token, machine and date."></textarea></div>
         <div class="confirm-area"><button class="confirm-button" type="submit" id="supportSubmitButton">Send to support</button><p id="supportMessageStatus" class="message" aria-live="polite"></p></div>
       </form>
+      <section class="booking-section" aria-labelledby="ticketHistoryTitle">
+        <div class="section-header"><div><p class="small-heading">Your requests</p><h2 id="ticketHistoryTitle">Support ticket tracking</h2></div></div>
+        <div id="supportTicketList" class="history-list" aria-live="polite"><p>Loading your support tickets…</p></div>
+      </section>
     </section>
   </main>
 
@@ -37,8 +43,18 @@
     const student = storedStudent ? JSON.parse(storedStudent) : {};
     const nameInput = document.getElementById('supportName');
     const emailInput = document.getElementById('supportEmail');
+    const esc = value => String(value ?? '').replace(/[&<>"']/g, character => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[character]));
     nameInput.value = student.name || student.studentID || 'Student';
     emailInput.value = student.email || '';
+    async function loadSupportTickets() {
+      const list = document.getElementById('supportTicketList');
+      try {
+        const response = await fetch('/api/support',{credentials:'same-origin',cache:'no-store'});
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error);
+        list.innerHTML = result.tickets.length ? result.tickets.map(ticket => `<article class="history-item"><div><strong>${esc(ticket.topic)}</strong><p>${esc(ticket.ticketID)} · ${new Date(ticket.createdAt).toLocaleString()}</p></div><span class="status-badge status-confirmed">${esc(ticket.status)}</span></article>`).join('') : '<p>No support tickets yet.</p>';
+      } catch { list.innerHTML = '<p>Ticket history is temporarily unavailable.</p>'; }
+    }
     document.getElementById('switchUserButton').addEventListener('click', () => { LaundryApp.clearSession(); window.location.href = 'index.html?switch=1'; });
     document.getElementById('logoutButton').addEventListener('click', () => { LaundryApp.clearSession(); window.location.href = 'index.html'; });
     document.getElementById('supportForm').addEventListener('submit', async event => {
@@ -57,10 +73,11 @@
         const response = await fetch('/api/support', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: nameInput.value.trim(), studentID: student.studentID || '', email, topic, message }) });
         const result = await response.json().catch(() => ({}));
         if (!response.ok) throw new Error(result.error || 'Unable to send your message right now.');
-        status.textContent = 'Your message has been sent to support. We’ll reply to your email.';
+        status.textContent = `Ticket ${result.ticketID} is open. We’ll reply to your email.`;
         status.className = 'message success';
         document.getElementById('supportTopic').value = '';
         document.getElementById('supportMessage').value = '';
+        loadSupportTickets();
       } catch (error) {
         status.textContent = error.message || 'Unable to send your message right now.';
         status.className = 'message error';
@@ -69,6 +86,7 @@
         submitButton.textContent = 'Send to support';
       }
     });
+    loadSupportTickets();
   </script>
   <script src="motion.js" defer></script>
 </body>

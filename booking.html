@@ -6,6 +6,8 @@
     <meta name="theme-color" content="#dff2ff">
     <title>Smart Laundry — Book a Slot</title>
     <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="theme-light.css">
+    <script src="app-shell.js" defer></script>
 </head>
 <body class="booking-page">
     <nav class="navbar" aria-label="Primary navigation">
@@ -115,6 +117,7 @@
 <script>
 const urlParams = new URLSearchParams(window.location.search);
 const machineID = urlParams.get("machine") || "M01";
+const rescheduleID = urlParams.get("reschedule");
 document.getElementById("machineName").textContent = machineID;
 let selectedMachine = LaundryApp.refreshMachineRuntime().find(machine => machine.id === machineID) || { status: "Maintenance" };
 if (!LaundryApp.getMachines().some(machine => machine.id === machineID)) window.location.href = "dashboard.html";
@@ -332,13 +335,16 @@ async function confirmBooking() {
         const totalExtra = charges.extraCharge + emergencyFee;
 
         /* ORIGINAL BOOKING FLOW — KEEPING THIS */
-        const result = await SLWSApi.booking({
+        const bookingPayload = {
             machineID,
             date: dateInput.value,
             time: selectedSlot.slice(0, 5),
             weight: weight || null,
             emergencyBooking: emergencyBooking.checked
-        });
+        };
+        const result = rescheduleID
+            ? await SLWSApi.bookingAction('reschedule',{bookingID:rescheduleID,...bookingPayload})
+            : await SLWSApi.booking(bookingPayload);
 
         /* Keep the original active booking */
         const booking = {
@@ -352,7 +358,7 @@ async function confirmBooking() {
         );
 
         /* NEW: only go to payment when there is an extra charge */
-        if (totalExtra > 0) {
+        if (!rescheduleID && totalExtra > 0) {
             localStorage.setItem(
                 "pendingPayment",
                 JSON.stringify({
@@ -372,7 +378,8 @@ async function confirmBooking() {
         }
 
         /* ORIGINAL SUCCESS FLOW */
-        message.textContent = booking.nfcRequired
+        message.textContent = rescheduleID ? "Booking rescheduled successfully."
+            : booking.nfcRequired
             ? "Booking confirmed. Link your NFC card before the deadline shown in your dashboard, or this reservation will be released automatically."
             : "Booking confirmed. Scan your linked NFC card at the machine within the first 10 minutes of the slot start.";
 

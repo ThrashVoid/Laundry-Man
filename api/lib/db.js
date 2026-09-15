@@ -44,6 +44,13 @@ export async function ensureSchema() {
     await q`ALTER TABLE hardware_sync_state ADD COLUMN IF NOT EXISTS requested_revision TEXT,
       ADD COLUMN IF NOT EXISTS installed_revision TEXT, ADD COLUMN IF NOT EXISTS last_upload_at TIMESTAMPTZ`;
     await q`CREATE TABLE IF NOT EXISTS audit_events (id TEXT PRIMARY KEY, actor_id TEXT REFERENCES users(id), event_type TEXT NOT NULL, payload JSONB NOT NULL DEFAULT '{}'::jsonb, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW())`;
+    await q`CREATE TABLE IF NOT EXISTS support_tickets (
+      id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id), reply_email TEXT NOT NULL,
+      topic TEXT NOT NULL, message TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'Open',
+      delivery_status TEXT NOT NULL DEFAULT 'Pending',
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )`;
+    await q`CREATE INDEX IF NOT EXISTS support_tickets_user_created ON support_tickets(user_id,created_at DESC)`;
     await q`INSERT INTO app_settings (id) VALUES (1) ON CONFLICT (id) DO NOTHING`;
     const currentAdmins = await q`SELECT COUNT(*)::int AS count FROM admin_allowlist`;
     if (Number(currentAdmins[0]?.count || 0) === 0) for (const email of adminEmails()) await q`INSERT INTO admin_allowlist (email) VALUES (${email}) ON CONFLICT (email) DO NOTHING`;
