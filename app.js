@@ -75,6 +75,137 @@ window.LaundryApp = (() => {
   const clearSession = () => {
     localStorage.removeItem("loggedInStudent");
     localStorage.removeItem("adminSession");
+  };  // Laundry tracking, wallet, payments and notifications
+  const getLaundryData = () => read("laundryData", {
+    weightLimit: 5,
+    pricePerExtraKg: 20,
+    emergencyFee: 50
+  });
+
+  const saveLaundryData = data => write("laundryData", {
+    ...getLaundryData(),
+    ...data
+  });
+
+  const getWallet = studentID => {
+    const wallets = read("laundryWallets", {});
+    return wallets[studentID] ?? 100;
   };
-  return { KEYS, demoUsers, getUsers, saveUsers, getMachines, saveMachines, getSettings, saveSettings, getBookings, saveBookings, getHardware, saveHardware, isSunday, slots, statusClass, remainingMinutes, machineAvailabilityText, refreshMachineRuntime, clearSession };
+
+  const setWallet = (studentID, amount) => {
+    const wallets = read("laundryWallets", {});
+    wallets[studentID] = Math.max(0, Number(amount));
+    write("laundryWallets", wallets);
+    return wallets[studentID];
+  };
+
+  const addWalletMoney = (studentID, amount) => {
+    return setWallet(studentID, getWallet(studentID) + Number(amount));
+  };
+
+  const getLaundryHistory = studentID => {
+    const history = read("laundryHistory", []);
+    return history.filter(item => item.studentID === studentID);
+  };
+
+  const addLaundryHistory = item => {
+    const history = read("laundryHistory", []);
+    history.push({
+      ...item,
+      createdAt: item.createdAt || new Date().toISOString()
+    });
+    write("laundryHistory", history);
+    return item;
+  };
+
+  const getNotifications = studentID => {
+    const notifications = read("laundryNotifications", []);
+    return notifications.filter(item => item.studentID === studentID);
+  };
+
+  const addNotification = item => {
+    const notifications = read("laundryNotifications", []);
+    notifications.unshift({
+      ...item,
+      id: item.id || `N-${Date.now()}`,
+      createdAt: new Date().toISOString(),
+      read: false
+    });
+    write("laundryNotifications", notifications);
+  };
+
+  const markNotificationsRead = studentID => {
+    const notifications = read("laundryNotifications", []);
+    write(
+      "laundryNotifications",
+      notifications.map(item =>
+        item.studentID === studentID ? { ...item, read: true } : item
+      )
+    );
+  };
+
+  const calculateExtraCharge = weight => {
+    const settings = getLaundryData();
+    const extraWeight = Math.max(0, Number(weight) - settings.weightLimit);
+    return {
+      extraWeight: Number(extraWeight.toFixed(2)),
+      extraCharge: Math.ceil(extraWeight) * settings.pricePerExtraKg
+    };
+  };
+
+  const createPayment = payment => {
+    const payments = read("laundryPayments", []);
+    const record = {
+      ...payment,
+      paymentID: `PAY-${Date.now()}`,
+      status: "Paid",
+      paidAt: new Date().toISOString()
+    };
+    payments.push(record);
+    write("laundryPayments", payments);
+    return record;
+  };
+
+  const getPayments = studentID => {
+    const payments = read("laundryPayments", []);
+    return payments.filter(item => item.studentID === studentID);
+  };
+
+  return {
+    KEYS,
+    demoUsers,
+    getUsers,
+    saveUsers,
+    getMachines,
+    saveMachines,
+    getSettings,
+    saveSettings,
+    getBookings,
+    saveBookings,
+    getHardware,
+    saveHardware,
+    isSunday,
+    slots,
+    statusClass,
+    remainingMinutes,
+    machineAvailabilityText,
+    refreshMachineRuntime,
+    clearSession,
+
+    // New laundry features
+    getLaundryData,
+    saveLaundryData,
+    getWallet,
+    setWallet,
+    addWalletMoney,
+    getLaundryHistory,
+    addLaundryHistory,
+    getNotifications,
+    addNotification,
+    markNotificationsRead,
+    calculateExtraCharge,
+    createPayment,
+    getPayments
+  };
 })();
+

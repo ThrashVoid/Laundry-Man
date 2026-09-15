@@ -39,6 +39,35 @@
                 </div>
                 <div class="booking-icon-large" aria-hidden="true">◉</div>
             </div>
+            <div class="booking-section laundry-options">
+    <div class="booking-section-title">
+        <label class="form-label" for="clothesWeight">Laundry details</label>
+        <span class="account-chip">Limit: 5 kg</span>
+    </div>
+
+    <label class="form-label" for="clothesWeight">Clothes weight (kg)</label>
+    <input
+        type="number"
+        id="clothesWeight"
+        min="0.1"
+        step="0.1"
+        placeholder="Enter weight in kg"
+    >
+
+    <div id="weightInfo" class="booking-nfc-notice">
+        Extra charges apply above the 5 kg limit.
+    </div>
+
+    <label class="emergency-option">
+        <input type="checkbox" id="emergencyBooking">
+        <span>
+            <strong>Emergency booking</strong><br>
+            <small>Priority booking — ₹50 additional charge</small>
+        </span>
+    </label>
+
+    <div id="priceSummary" class="booking-nfc-notice" hidden></div>
+</div>
 
             <div class="booking-section">
                 <div class="machine-info">
@@ -138,6 +167,47 @@ dateInput.value = getToday();
 dateInput.min = getToday();
 
 let selectedSlot = null;
+const clothesWeight = document.getElementById("clothesWeight");
+const emergencyBooking = document.getElementById("emergencyBooking");
+const weightInfo = document.getElementById("weightInfo");
+const priceSummary = document.getElementById("priceSummary");
+
+function updateLaundryCharges() {
+    const weight = Number(clothesWeight.value);
+    const settings = LaundryApp.getLaundryData();
+
+    if (!weight || weight <= 0) {
+        weightInfo.textContent = `Maximum allowed weight: ${settings.weightLimit} kg.`;
+        priceSummary.hidden = true;
+        return;
+    }
+
+    const charges = LaundryApp.calculateExtraCharge(weight);
+    const emergencyFee = emergencyBooking.checked ? settings.emergencyFee : 0;
+    const totalExtra = charges.extraCharge + emergencyFee;
+
+    if (charges.extraWeight > 0) {
+        weightInfo.textContent =
+            `${charges.extraWeight} kg over the limit — extra charge ₹${charges.extraCharge}.`;
+    } else {
+        weightInfo.textContent =
+            `Within the ${settings.weightLimit} kg limit.`;
+    }
+
+    if (totalExtra > 0) {
+        priceSummary.hidden = false;
+        priceSummary.innerHTML =
+            `<strong>Additional charges: ₹${totalExtra}</strong>` +
+            (charges.extraCharge ? `<br>Extra clothes: ₹${charges.extraCharge}` : "") +
+            (emergencyFee ? `<br>Emergency booking: ₹${emergencyFee}` : "");
+    } else {
+        priceSummary.hidden = true;
+    }
+}
+
+clothesWeight.addEventListener("input", updateLaundryCharges);
+emergencyBooking.addEventListener("change", updateLaundryCharges);
+updateLaundryCharges();
 
 let occupiedSlots = new Set();
 function isSlotBooked(date, machine, slot) { return occupiedSlots.has(slot.slice(0, 5)); }
@@ -200,44 +270,119 @@ function selectSlot(element, slotTime) {
 
 dateInput.addEventListener("change", displaySlots);
 
+
 async function confirmBooking() {
     const message = document.getElementById("bookingMessage");
+
     if (!dateInput.value) {
         message.textContent = "Please select a date.";
         message.className = "error";
         return;
     }
-    if (LaundryApp.getSettings().sundayMaintenance && LaundryApp.isSunday(dateInput.value)) {
-        message.textContent = "Sunday is scheduled maintenance. Please choose another day.";
+
+    if (
+        LaundryApp.getSettings().sundayMaintenance &&
+        LaundryApp.isSunday(dateInput.value)
+    ) {
+        message.textContent =
+            "Sunday is scheduled maintenance. Please choose another day.";
         message.className = "error";
         displaySlots();
         return;
     }
-    selectedMachine = LaundryApp.refreshMachineRuntime().find(machine => machine.id === machineID) || { status: "Maintenance" };
+
+    selectedMachine =
+        LaundryApp.refreshMachineRuntime().find(
+            machine => machine.id === machineID
+        ) || { status: "Maintenance" };
+
     if (["Maintenance", "Reserved"].includes(selectedMachine.status)) {
         message.textContent = `${machineID} is currently unavailable.`;
         message.className = "error";
         return;
     }
+
     if (!selectedSlot) {
         message.textContent = "Please select a time slot.";
         message.className = "error";
         return;
     }
+
     if (isPastSlot(dateInput.value, selectedSlot)) {
-        message.textContent = "That slot has already started. Please choose a later time.";
+        message.textContent =
+            "That slot has already started. Please choose a later time.";
         message.className = "error";
         displaySlots();
         return;
     }
+
     try {
-        const result = await SLWSApi.booking({machineID,date:dateInput.value,time:selectedSlot.slice(0,5)});
-        localStorage.setItem("activeBooking", JSON.stringify(result.booking));
-        message.textContent = result.booking.nfcRequired
+        /* NEW: calculate optional laundry charges */
+        const weight = Number(clothesWeight.value) || 0;
+        const settings = LaundryApp.getLaundryData();
+
+        const charges = weight > 0
+            ? LaundryApp.calculateExtraCharge(weight)
+            : { extraWeight: 0, extraCharge: 0 };
+
+        const emergencyFee = emergencyBooking.checked
+            ? settings.emergencyFee
+            : 0;
+
+        const totalExtra = charges.extraCharge + emergencyFee;
+
+        /* ORIGINAL BOOKING FLOW — KEEPING THIS */
+        const result = await SLWSApi.booking({
+            machineID,
+            date: dateInput.value,
+            time: selectedSlot.slice(0, 5)
+        });
+
+        /* Keep the original active booking */
+        const booking = {
+            ...result.booking,
+            weight: weight || null,
+            extraCharge: charges.extraCharge,
+            emergencyBooking: emergencyBooking.checked,
+            emergencyFee
+        };
+
+        localStorage.setItem(
+            "activeBooking",
+            JSON.stringify(booking)
+        );
+
+        /* NEW: only go to payment when there is an extra charge */
+        if (totalExtra > 0) {
+            localStorage.setItem(
+                "pendingPayment",
+                JSON.stringify({
+                    bookingID: booking.bookingID,
+                    weight: weight || 0,
+                    extraCharge: charges.extraCharge,
+                    emergencyFee,
+                    total: totalExtra,
+                    reason: emergencyBooking.checked
+                        ? "Emergency laundry booking"
+                        : "Extra laundry weight"
+                })
+            );
+
+            window.location.href = "payment.html";
+            return;
+        }
+
+        /* ORIGINAL SUCCESS FLOW */
+        message.textContent = booking.nfcRequired
             ? "Booking confirmed. Link your NFC card before the deadline shown in your dashboard, or this reservation will be released automatically."
             : "Booking confirmed. Scan your linked NFC card at the machine within the first 10 minutes of the slot start.";
+
         message.className = "success";
-        setTimeout(function () { window.location.href = "dashboard.html"; }, 900);
+
+        setTimeout(function () {
+            window.location.href = "dashboard.html";
+        }, 900);
+
     } catch (error) {
         message.textContent = error.message;
         message.className = "error";

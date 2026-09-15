@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+    <title>Smart Laundry — Payment</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body class="dashboard-page">
+    <nav class="navbar">
+        <div class="nav-main">
+            <a class="brand" href="dashboard.html">
+                <span class="brand-mark">◉</span>
+                <span class="brand-name">Smart Laundry</span>
+            </a>
+        </div>
+
+        <div class="session-actions">
+            <button class="logout-button" id="backButton" type="button">
+                Dashboard
+            </button>
+        </div>
+    </nav>
+
+    <main class="booking-wrap">
+        <section class="booking-card account-card">
+
+            <p class="small-heading">Secure payment</p>
+            <h1>Complete Payment</h1>
+            <p class="welcome-text">
+                Review your laundry charges before confirming.
+            </p>
+
+            <section class="booking-section">
+
+                <div class="booking-meta">
+                    <span class="label">Laundry weight</span>
+                    <strong id="weight">—</strong>
+                </div>
+
+                <div class="booking-meta">
+                    <span class="label">Extra clothes</span>
+                    <strong id="extraCharge">₹0</strong>
+                </div>
+
+                <div class="booking-meta">
+                    <span class="label">Emergency booking</span>
+                    <strong id="emergencyCharge">₹0</strong>
+                </div>
+
+                <hr>
+
+                <div class="booking-meta">
+                    <span class="label">Total</span>
+                    <strong id="totalAmount">₹0</strong>
+                </div>
+
+            </section>
+
+            <section class="booking-section">
+                <div class="booking-section-title">
+                    <label class="form-label">Payment method</label>
+                </div>
+
+                <label class="emergency-option">
+                    <input type="radio" name="paymentMethod" value="wallet" checked>
+                    <span>
+                        <strong>Laundry Wallet</strong><br>
+                        <small>Balance: ₹<span id="walletBalance">0</span></small>
+                    </span>
+                </label>
+
+                <label class="emergency-option">
+                    <input type="radio" name="paymentMethod" value="demo">
+                    <span>
+                        <strong>Demo Payment</strong><br>
+                        <small>For project demonstration</small>
+                    </span>
+                </label>
+            </section>
+
+            <div class="confirm-area">
+                <button class="confirm-button" id="payButton" type="button">
+                    Pay Now
+                </button>
+
+                <p id="paymentMessage" aria-live="polite"></p>
+            </div>
+
+        </section>
+    </main>
+
+<script src="app.js"></script>
+<script>
+const student = JSON.parse(
+    localStorage.getItem("loggedInStudent") || "null"
+);
+
+if (!student) {
+    window.location.href = "index.html";
+}
+
+const pending = JSON.parse(
+    localStorage.getItem("pendingPayment") || "null"
+);
+
+const message = document.getElementById("paymentMessage");
+
+if (!pending) {
+    message.textContent = "No payment is pending.";
+    message.className = "error";
+    document.getElementById("payButton").disabled = true;
+} else {
+
+    document.getElementById("weight").textContent =
+        `${pending.weight || 0} kg`;
+
+    document.getElementById("extraCharge").textContent =
+        `₹${pending.extraCharge || 0}`;
+
+    document.getElementById("emergencyCharge").textContent =
+        `₹${pending.emergencyFee || 0}`;
+
+    document.getElementById("totalAmount").textContent =
+        `₹${pending.total || 0}`;
+
+    document.getElementById("walletBalance").textContent =
+        LaundryApp.getWallet(student.studentID);
+}
+
+document.getElementById("payButton").addEventListener("click", function () {
+
+    if (!pending) return;
+
+    const method = document.querySelector(
+        'input[name="paymentMethod"]:checked'
+    ).value;
+
+    const wallet = LaundryApp.getWallet(student.studentID);
+    const total = Number(pending.total || 0);
+
+    if (method === "wallet" && wallet < total) {
+        message.textContent =
+            `Insufficient wallet balance. Add ₹${total - wallet} to continue.`;
+        message.className = "error";
+        return;
+    }
+
+    if (method === "wallet") {
+        LaundryApp.setWallet(
+            student.studentID,
+            wallet - total
+        );
+    }
+
+    LaundryApp.createPayment({
+        studentID: student.studentID,
+        bookingID: pending.bookingID || "",
+        amount: total,
+        reason: pending.reason || "Laundry booking",
+        method
+    });
+
+    message.textContent = "Payment successful! Booking confirmed.";
+    message.className = "success";
+
+    localStorage.removeItem("pendingPayment");
+
+    setTimeout(() => {
+        window.location.href = "dashboard.html";
+    }, 1200);
+});
+
+document.getElementById("backButton").onclick = () => {
+    window.location.href = "dashboard.html";
+};
+</script>
+
+<script src="motion.js" defer></script>
+</body>
+</html>
