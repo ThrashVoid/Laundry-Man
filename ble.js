@@ -7,7 +7,11 @@ window.SLWSBluetooth = (() => {
   const pending = new Map();
   const emit = (name, detail={}) => window.dispatchEvent(new CustomEvent('slws:ble:' + name, {detail}));
   const supported = () => Boolean(navigator.bluetooth);
-  const currentState = () => ({connected:Boolean(command && device?.gatt?.connected), deviceName:device?.name || '', deviceId:info?.deviceId || '', protocol:info?.protocol || 1});
+  const currentState = () => ({
+    connected:Boolean(command && device?.gatt?.connected), deviceName:device?.name || '', deviceId:info?.deviceId || '', protocol:info?.protocol || 1,
+    readerReady:Boolean(info?.readerReady), sdReady:Boolean(info?.sdReady), rtcReady:Boolean(info?.rtcReady), relaysEnabled:Boolean(info?.relaysEnabled),
+    revision:info?.revision || '', capabilities:Array.isArray(info?.capabilities) ? info.capabilities : []
+  });
   function failPending(error) { for (const waiter of pending.values()) { clearTimeout(waiter.timer); waiter.reject(error); } pending.clear(); }
   function receive(event) {
     buffer += decoder.decode(event.target.value, {stream:true});

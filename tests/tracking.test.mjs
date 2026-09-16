@@ -22,3 +22,15 @@ test('surfaces NFC deadlines and ready-to-scan alerts', () => {
   const readyAt = new Date('2026-09-16T06:25:00Z').getTime();
   assert.equal(tracking.alertsFor([base], readyAt)[0].title, 'Your slot is ready');
 });
+
+test('focuses the active cycle before a newer booking record', () => {
+  const active = {...base,bookingID:'ACTIVE',status:'Active'};
+  const newer = {...base,bookingID:'NEWER',date:'2026-09-18'};
+  assert.equal(tracking.focusBooking([newer,active], new Date('2026-09-16T06:40:00Z').getTime()).bookingID, 'ACTIVE');
+});
+
+test('calculates bounded progress for active and completed cycles', () => {
+  const active = {...base,status:'Active',activatedAt:'2026-09-16T06:30:00Z',runningUntil:'2026-09-16T07:30:00Z'};
+  assert.equal(Math.round(tracking.progressFor(active,new Date('2026-09-16T07:00:00Z').getTime())),50);
+  assert.equal(tracking.progressFor({...base,status:'Completed'}),100);
+});

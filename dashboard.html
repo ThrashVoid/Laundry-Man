@@ -6,7 +6,7 @@
     <meta name="theme-color" content="#F8F9FC">
     <title>Smart Laundry — Dashboard</title>
     <link rel="stylesheet" href="style.css">
-    <link rel="stylesheet" href="theme-light.css?v=ui7">
+    <link rel="stylesheet" href="theme-light.css?v=ui8">
     <script src="app-shell.js?v=ui4" defer></script>
 </head>
 <body class="dashboard-page">
@@ -144,8 +144,8 @@
 
     <script src="app.js"></script>
     <script src="remote.js"></script>
-    <script src="ble.js"></script>
-    <script src="tracking.js"></script>
+    <script src="ble.js?v=device2"></script>
+    <script src="tracking.js?v=tracking2"></script>
     <script>
     const storedStudent = localStorage.getItem("loggedInStudent");
     if (!storedStudent) window.location.href = "index.html";
@@ -166,13 +166,27 @@
     const loadBookings = LaundryApp.getBookings;
     const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 
+    function machineVisual(machine) {
+        const remaining = LaundryApp.remainingMinutes(machine);
+        const progress = machine.status === 'Running' && remaining !== null ? Math.max(4, Math.min(96, Math.round((60 - remaining) / 60 * 100))) : machine.status === 'Available' ? 0 : 100;
+        const state = String(machine.status || 'Offline').toLowerCase().replace(/\s+/g, '-');
+        const signal = machine.status === 'Running' ? 'Cycle live' : machine.status === 'Available' ? 'Ready' : machine.status;
+        const label = `${machine.id} ${machine.name || 'washing machine'}: ${machine.status}. ${LaundryApp.machineAvailabilityText(machine)}`;
+        return `<div class="device-visual device-${esc(state)}" role="img" aria-label="${esc(label)}" style="--device-progress:${progress}%">
+            <div class="device-control"><span></span><i></i><i></i></div>
+            <div class="device-drum"><span class="device-water"></span><span class="device-glint"></span></div>
+            <div class="device-signal"><i></i><span>${esc(signal)}</span></div>
+            <div class="device-cycle" ${machine.status === 'Running' ? `role="progressbar" aria-label="Cycle progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${progress}"` : ''}><span></span></div>
+        </div>`;
+    }
+
     function displayMachines() {
         const machines = LaundryApp.refreshMachineRuntime();
         document.getElementById("availableMachines").textContent = machines.filter(machine => machine.status === "Available").length;
         document.querySelector(".machine-grid").innerHTML = machines.map(machine => {
             const bookable = !["Maintenance", "Reserved"].includes(machine.status);
             const buttonLabel = machine.status === "Running" ? "Book later slot" : bookable ? "Book Machine" : machine.status;
-            return `<article class="machine-card"><div class="machine-top"><div class="machine-id">${machine.id}</div><div class="machine-status ${LaundryApp.statusClass(machine.status)}">${machine.status}</div></div><div class="machine-icon" aria-hidden="true">◉</div><p class="machine-description">${machine.name || "Washing Machine"}</p><div class="machine-time">${LaundryApp.machineAvailabilityText(machine)}</div><button type="button" class="book-button" ${bookable ? `onclick="bookMachine('${machine.id}')"` : "disabled"}>${buttonLabel}</button></article>`;
+            return `<article class="machine-card"><div class="machine-top"><div class="machine-id">${esc(machine.id)}</div><div class="machine-status ${LaundryApp.statusClass(machine.status)}">${esc(machine.status)}</div></div>${machineVisual(machine)}<p class="machine-description">${esc(machine.name || "Washing Machine")}</p><div class="machine-time">${esc(LaundryApp.machineAvailabilityText(machine))}</div><button type="button" class="book-button" ${bookable ? `onclick="bookMachine('${esc(machine.id)}')"` : "disabled"}>${esc(buttonLabel)}</button></article>`;
         }).join("");
     }
 
@@ -186,7 +200,7 @@
             const canChange = booking.status === 'Confirmed';
             return `<article class="history-item"><div><strong>${esc(booking.machineID)} · ${esc(booking.date)} at ${esc(booking.time)}</strong><p>Token ${esc(booking.bookingID)}</p></div><span class="status-badge ${LaundryApp.statusClass(booking.status)}">${esc(booking.status)}</span><div class="history-actions">${canChange ? `<button type="button" class="small-action" onclick="rescheduleBooking('${esc(booking.bookingID)}','${esc(booking.machineID)}')">Reschedule</button><button type="button" class="logout-button" onclick="cancelBooking('${esc(booking.bookingID)}')">Cancel</button>` : ''}</div></article>`;
         }).join('') : '<div class="empty-booking"><p>Your booking history will appear here.</p></div>';
-        const latest = studentBookings[0];
+        const latest = SLWSTracking.focusBooking(studentBookings);
         if (!latest) {
             document.getElementById("activeToken").textContent = '—';
             document.getElementById("waitTime").textContent = '—';
@@ -197,12 +211,20 @@
         const tracking = SLWSTracking.trackingFor(latest);
         document.getElementById("activeToken").textContent = latest.bookingID;
         const minutes = Math.max(0, Math.round((SLWSTracking.startTime(latest) - Date.now()) / 60000));
-        document.getElementById("waitTime").textContent = latest.status === 'Active' ? 'Running' : latest.status === 'Completed' ? 'Done' : minutes > 0 ? `${minutes} min` : 'Ready';
+        const cycleRemaining = Math.max(0, Math.ceil((SLWSTracking.endTime(latest) - Date.now()) / 60000));
+        document.getElementById("waitTime").textContent = latest.status === 'Active' ? `${cycleRemaining} min` : latest.status === 'Completed' ? 'Done' : minutes > 0 ? `${minutes} min` : 'Ready';
         const total = Number(latest.extraCharge || 0) + Number(latest.emergencyFee || 0);
         const progress = tracking.steps.map((step, index) => `<li class="${index < tracking.activeStep ? 'done' : index === tracking.activeStep ? 'current' : ''}"><span>${index < tracking.activeStep ? '✓' : index + 1}</span><b>${esc(step.label)}</b></li>`).join('');
+        const progressPercent = Math.round(SLWSTracking.progressFor(latest));
+        const nextStep = tracking.steps[Math.min(tracking.steps.length - 1, tracking.activeStep + 1)];
         bookingBox.innerHTML = `
             <article class="booking-ticket ${esc(tracking.state)}">
               <header class="ticket-head"><div><span class="label">Booking token</span><strong>${esc(latest.bookingID)}</strong></div><span class="ticket-status">${esc(tracking.title)}</span></header>
+              <div class="tracking-live" role="progressbar" aria-label="Laundry progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${progressPercent}">
+                <div><strong>${progressPercent}%</strong><span>${tracking.state === 'complete' ? 'Cycle finished' : `Next: ${esc(nextStep?.label || 'Complete')}`}</span></div>
+                <div class="tracking-live-rail"><span style="width:${progressPercent}%"></span></div>
+                <small>Live status · refreshed automatically</small>
+              </div>
               <ol class="tracking-steps">${progress}</ol>
               <p class="tracking-detail">${esc(tracking.detail)}</p>
               <div class="booking-detail">
@@ -258,9 +280,12 @@
         SLWSApi.logout().finally(() => { LaundryApp.clearSession(); window.location.href = "index.html"; });
     });
 
-    displayMachines();
-    displayBookings();
-    SLWSApi.state().then(state => {
+    let dashboardRefreshRunning = false;
+    async function refreshDashboardState() {
+      if (dashboardRefreshRunning) return;
+      dashboardRefreshRunning = true;
+      try {
+        const state = await SLWSApi.state();
         student = state.user; localStorage.setItem('loggedInStudent', JSON.stringify(student));
         if (student.role === 'admin' && new URLSearchParams(location.search).get('view') !== 'student') {
             location.replace('admin.html'); return;
@@ -270,9 +295,15 @@
         document.getElementById("studentID").textContent = student.studentID;
         document.getElementById("welcomeTitle").textContent = `Welcome, ${student.name} 👋`;
         displayMachines(); displayBookings();
-    }).catch(() => {});
+      } catch {} finally { dashboardRefreshRunning = false; }
+    }
+    displayMachines();
+    displayBookings();
+    refreshDashboardState();
     window.addEventListener('slws:ble:machine-update', displayMachines);
-    setInterval(displayMachines, 30000);
+    window.addEventListener('online', refreshDashboardState);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshDashboardState(); });
+    setInterval(() => { displayMachines(); displayBookings(); refreshDashboardState(); }, 30000);
     </script>
 <script src="motion.js?v=ui3" defer></script>
 </body>

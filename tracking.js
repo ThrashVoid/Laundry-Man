@@ -9,13 +9,41 @@
   ];
 
   const startTime = booking => new Date(`${booking.date}T${String(booking.time).slice(0, 5)}:00+05:30`).getTime();
+  const endTime = booking => startTime(booking) + 60 * 60 * 1000;
+  const clamp = value => Math.max(0, Math.min(100, value));
+
+  function progressFor(booking, now = Date.now()) {
+    if (!booking) return 0;
+    if (booking.status === 'Completed') return 100;
+    if (booking.status === 'Cancelled' || booking.status === 'NoShow') return 0;
+    if (booking.status === 'Active') {
+      const began = booking.activatedAt ? new Date(booking.activatedAt).getTime() : startTime(booking);
+      const ends = booking.runningUntil ? new Date(booking.runningUntil).getTime() : endTime(booking);
+      return clamp(((now - began) / Math.max(1, ends - began)) * 100);
+    }
+    const begins = startTime(booking);
+    if (booking.nfcRequired) return 6;
+    return now >= begins - 10 * 60 * 1000 ? 50 : 25;
+  }
+
+  function focusBooking(bookings, now = Date.now()) {
+    const items = [...(bookings || [])];
+    return items.find(item => item.status === 'Active')
+      || items.filter(item => item.status === 'Confirmed' && startTime(item) >= now - 10 * 60 * 1000)
+        .sort((a, b) => startTime(a) - startTime(b))[0]
+      || items.sort((a, b) => startTime(b) - startTime(a))[0]
+      || null;
+  }
 
   function trackingFor(booking, now = Date.now()) {
     if (!booking) return { state: 'none', title: 'No active laundry', detail: 'Book a slot to begin tracking.', activeStep: -1, steps };
     if (booking.status === 'Cancelled') return { state: 'cancelled', title: 'Booking cancelled', detail: 'This reservation is no longer active.', activeStep: 0, steps };
     if (booking.status === 'NoShow') return { state: 'no-show', title: 'Slot missed', detail: 'The machine was released because the start window expired.', activeStep: 2, steps };
     if (booking.status === 'Completed') return { state: 'complete', title: 'Laundry complete', detail: 'Your cycle has finished. Please collect your clothes.', activeStep: 4, steps };
-    if (booking.status === 'Active') return { state: 'washing', title: 'Wash in progress', detail: `${booking.machineID} is running your cycle.`, activeStep: 3, steps };
+    if (booking.status === 'Active') {
+      const remaining = Math.max(0, Math.ceil((endTime(booking) - now) / 60000));
+      return { state: 'washing', title: 'Wash in progress', detail: remaining ? `${booking.machineID} is running · about ${remaining} minutes remaining.` : `${booking.machineID} is finishing the cycle.`, activeStep: 3, steps };
+    }
 
     const begins = startTime(booking);
     const minutes = Math.round((begins - now) / 60000);
@@ -41,5 +69,5 @@
     return alerts.slice(0, 5);
   }
 
-  root.SLWSTracking = { steps, startTime, trackingFor, alertsFor };
+  root.SLWSTracking = { steps, startTime, endTime, progressFor, focusBooking, trackingFor, alertsFor };
 })(typeof window === 'undefined' ? globalThis : window);
