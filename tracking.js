@@ -8,8 +8,13 @@
     { key: 'complete', label: 'Complete' }
   ];
 
-  const startTime = booking => new Date(`${booking.date}T${String(booking.time).slice(0, 5)}:00+05:30`).getTime();
+  const dateKey = value => String(value || '').slice(0, 10);
+  const startTime = booking => new Date(`${dateKey(booking.date)}T${String(booking.time).slice(0, 5)}:00+05:30`).getTime();
   const endTime = booking => startTime(booking) + 60 * 60 * 1000;
+  const displayDate = value => {
+    const date = new Date(`${dateKey(value)}T12:00:00+05:30`);
+    return Number.isNaN(date.getTime()) ? String(value || '—') : date.toLocaleDateString([], { day:'numeric', month:'short', year:'numeric' });
+  };
   const clamp = value => Math.max(0, Math.min(100, value));
 
   function progressFor(booking, now = Date.now()) {
@@ -47,6 +52,7 @@
 
     const begins = startTime(booking);
     const minutes = Math.round((begins - now) / 60000);
+    if (now > endTime(booking) + 10 * 60 * 1000) return { state: 'stale', title: 'Status pending', detail: `Waiting for the latest machine event from ${booking.machineID}.`, activeStep: 2, steps };
     if (booking.nfcRequired) return {
       state: 'needs-card', title: 'Link your card',
       detail: booking.nfcDeadline ? `Link NFC before ${new Date(booking.nfcDeadline).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}.` : 'Link NFC before the reservation deadline.',
@@ -69,5 +75,5 @@
     return alerts.slice(0, 5);
   }
 
-  root.SLWSTracking = { steps, startTime, endTime, progressFor, focusBooking, trackingFor, alertsFor };
+  root.SLWSTracking = { steps, dateKey, displayDate, startTime, endTime, progressFor, focusBooking, trackingFor, alertsFor };
 })(typeof window === 'undefined' ? globalThis : window);

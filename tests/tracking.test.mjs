@@ -34,3 +34,9 @@ test('calculates bounded progress for active and completed cycles', () => {
   assert.equal(Math.round(tracking.progressFor(active,new Date('2026-09-16T07:00:00Z').getTime())),50);
   assert.equal(tracking.progressFor({...base,status:'Completed'}),100);
 });
+
+test('normalizes database ISO dates and does not report old bookings as ready', () => {
+  const databaseBooking = {...base,date:'2026-09-16T00:00:00.000Z'};
+  assert.equal(tracking.startTime(databaseBooking),tracking.startTime(base));
+  assert.equal(tracking.trackingFor(databaseBooking,new Date('2026-09-16T08:00:00Z').getTime()).state,'stale');
+});

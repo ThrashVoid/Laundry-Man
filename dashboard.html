@@ -145,7 +145,7 @@
     <script src="app.js"></script>
     <script src="remote.js"></script>
     <script src="ble.js?v=device2"></script>
-    <script src="tracking.js?v=tracking2"></script>
+    <script src="tracking.js?v=tracking3"></script>
     <script>
     const storedStudent = localStorage.getItem("loggedInStudent");
     if (!storedStudent) window.location.href = "index.html";
@@ -198,7 +198,7 @@
         const bookingHistory = document.getElementById("bookingHistory");
         bookingHistory.innerHTML = studentBookings.length ? studentBookings.map(booking => {
             const canChange = booking.status === 'Confirmed';
-            return `<article class="history-item"><div><strong>${esc(booking.machineID)} · ${esc(booking.date)} at ${esc(booking.time)}</strong><p>Token ${esc(booking.bookingID)}</p></div><span class="status-badge ${LaundryApp.statusClass(booking.status)}">${esc(booking.status)}</span><div class="history-actions">${canChange ? `<button type="button" class="small-action" onclick="rescheduleBooking('${esc(booking.bookingID)}','${esc(booking.machineID)}')">Reschedule</button><button type="button" class="logout-button" onclick="cancelBooking('${esc(booking.bookingID)}')">Cancel</button>` : ''}</div></article>`;
+            return `<article class="history-item"><div><strong>${esc(booking.machineID)} · ${esc(SLWSTracking.displayDate(booking.date))} at ${esc(String(booking.time).slice(0,5))}</strong><p>Token ${esc(booking.bookingID)}</p></div><span class="status-badge ${LaundryApp.statusClass(booking.status)}">${esc(booking.status)}</span><div class="history-actions">${canChange ? `<button type="button" class="small-action" onclick="rescheduleBooking('${esc(booking.bookingID)}','${esc(booking.machineID)}')">Reschedule</button><button type="button" class="logout-button" onclick="cancelBooking('${esc(booking.bookingID)}')">Cancel</button>` : ''}</div></article>`;
         }).join('') : '<div class="empty-booking"><p>Your booking history will appear here.</p></div>';
         const latest = SLWSTracking.focusBooking(studentBookings);
         if (!latest) {
@@ -231,8 +231,8 @@
                 <div class="booking-token">
                     <span class="label">Machine</span><strong>${esc(latest.machineID)}</strong>
                 </div>
-                <div class="booking-meta"><span class="label">Date</span><span>${esc(latest.date)}</span></div>
-                <div class="booking-meta"><span class="label">Time</span><span>${esc(latest.time)}</span></div>
+                <div class="booking-meta"><span class="label">Date</span><span>${esc(SLWSTracking.displayDate(latest.date))}</span></div>
+                <div class="booking-meta"><span class="label">Time</span><span>${esc(String(latest.time).slice(0,5))}</span></div>
                 <div class="booking-meta"><span class="label">Load</span><span>${latest.weight ? `${esc(latest.weight)} kg` : 'Not specified'}</span></div>
                 <div class="booking-meta"><span class="label">Extra charges</span><span>${total ? `₹${total}` : 'None'}</span></div>
               </div>
