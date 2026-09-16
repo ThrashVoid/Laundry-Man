@@ -404,11 +404,17 @@ html body.admin-page .admin-dock{border-radius:999px!important;background:#fff!i
   html body.sidebar-open .navbar{transform:translateX(0)!important}
   .navbar .nav-main{display:flex!important;flex:1 1 auto!important;flex-direction:column!important;align-items:stretch!important;gap:22px!important}
   .navbar .brand{padding:0 4px 18px!important;border-bottom:1px solid var(--sl-border)!important}
-  .navbar .nav-links{display:flex!important;flex-direction:column!important;align-items:stretch!important;gap:7px!important;background:transparent!important}
+  .navbar .nav-links{
+    position:static!important;left:auto!important;bottom:auto!important;z-index:auto!important;transform:none!important;
+    width:100%!important;display:flex!important;flex-direction:column!important;align-items:stretch!important;gap:7px!important;
+    padding:0!important;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;
+  }
   .navbar .nav-link{width:100%!important;min-height:44px!important;justify-content:flex-start!important;padding:0 14px!important;border-radius:15px!important}
   .navbar>.session-actions{margin-top:auto!important}
   .navbar .session-actions{display:grid!important;grid-template-columns:1fr 1fr!important;width:100%!important;gap:8px!important}
-  .navbar .profile{margin-top:auto!important;padding:13px!important;display:grid!important;grid-template-columns:38px 1fr!important;gap:10px!important;border:1px solid var(--sl-border)!important;border-radius:20px!important;background:#F8FAFC!important}
+  .navbar .profile{margin:0!important;margin-top:auto!important;padding:13px!important;display:grid!important;grid-template-columns:38px minmax(0,1fr)!important;gap:10px!important;border:1px solid var(--sl-border)!important;border-radius:20px!important;background:#F8FAFC!important}
+  .navbar .profile-circle{display:grid!important;width:38px!important;height:38px!important}
+  .navbar .profile-copy{display:block!important;min-width:0!important}
   .navbar .profile .session-actions{grid-column:1/-1!important}
   .sidebar-toggle{
     position:fixed;display:grid;place-content:center;gap:4px;left:14px;top:14px;z-index:100;
