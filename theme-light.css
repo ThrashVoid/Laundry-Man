@@ -1,6 +1,6 @@
 :root{
   --sl-bg:#F8F9FC;--sl-card:#FFFFFF;--sl-border:#E8ECF2;
-  --sl-text:#1A1D26;--sl-muted:#6B7280;--sl-purple:#8B5CF6;
+  --sl-text:#1A1D26;--sl-muted:#596579;--sl-muted-strong:#465368;--sl-purple:#8B5CF6;
   --sl-green:#10B981;--sl-blue:#3B82F6;--sl-yellow:#F59E0B;
   --sl-red:#EF4444;--sl-shadow:0 14px 36px rgba(26,29,38,.08);
 }
@@ -428,4 +428,41 @@ html body.admin-page .admin-dock{border-radius:999px!important;background:#fff!i
   .sidebar-overlay{position:fixed;display:block;inset:0;z-index:80;border:0;background:rgba(15,23,42,.35);opacity:0;visibility:hidden;transition:.25s ease}
   .sidebar-open .sidebar-overlay{opacity:1;visibility:visible}
   html body.admin-page .admin-dock{display:flex!important}
+}
+
+/* Typography contrast hierarchy */
+.navbar .nav-link{color:var(--sl-muted-strong)!important;font-weight:760!important}
+.navbar .nav-link::before{color:#718096!important}
+.welcome-text,.booking-head>div>p,.form-brand>p:last-child{
+  color:#536176!important;
+}
+.summary-card p,.admin-metric-board .summary-card p{
+  color:#4D5A6E!important;font-weight:750!important;
+}
+.small-heading,.eyebrow{
+  color:#56647A!important;font-weight:850!important;
+}
+html body.admin-page .admin-note,
+html body.admin-page .fleet-identity small,
+html body.admin-page .fleet-summary small,
+html body.admin-page .machine-runtime>span,
+html body.admin-page .hardware-status span:last-child,
+html body.admin-page .admin-row small{
+  color:#526075!important;font-weight:600!important;
+}
+html body.admin-page .settings-hours label,
+html body.admin-page .form-label,
+html body.booking-page .form-label,
+html body.booking-page .machine-label{
+  color:#364256!important;font-weight:750!important;
+}
+html body.admin-page .admin-toggle-row small,
+html body.admin-page .admin-session,
+html body.dashboard-page .machine-time,
+html body.dashboard-page .alert-item p,
+html body.dashboard-page .history-item p{
+  color:#526075!important;
+}
+html body.admin-page .metric-detail{
+  color:#5B21B6!important;font-weight:800!important;
 }
