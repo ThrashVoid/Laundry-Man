@@ -433,13 +433,17 @@ html body.admin-page .admin-dock{border-radius:999px!important;background:#fff!i
 /* Typography contrast hierarchy */
 .navbar .nav-link{color:var(--sl-muted-strong)!important;font-weight:760!important}
 .navbar .nav-link::before{color:#718096!important}
-.welcome-text,.booking-head>div>p,.form-brand>p:last-child{
+html body.dashboard-page .welcome-text,
+html body.booking-page .booking-head>div>p,
+html body.auth-page .form-brand>p:last-child{
   color:#536176!important;
 }
 .summary-card p,.admin-metric-board .summary-card p{
   color:#4D5A6E!important;font-weight:750!important;
 }
-.small-heading,.eyebrow{
+html body.dashboard-page .small-heading,
+html body.booking-page .small-heading,
+html body.auth-page .eyebrow{
   color:#56647A!important;font-weight:850!important;
 }
 html body.admin-page .admin-note,
