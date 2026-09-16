@@ -336,3 +336,90 @@ html body.admin-page .admin-dock{border-radius:999px!important;background:#fff!i
   html body.admin-page #userAdminList .admin-row,
   html body.admin-page #bookingAdminList .admin-row{grid-template-columns:1fr!important}
 }
+
+/* Left application sidebar */
+.sidebar-toggle,.sidebar-overlay{display:none}
+@media(min-width:901px){
+  html body.dashboard-page,html body.booking-page{
+    padding-top:0!important;padding-left:276px!important;
+  }
+  html body.dashboard-page .navbar,html body.booking-page .navbar{
+    position:fixed!important;inset:18px auto 18px 18px!important;z-index:50!important;
+    width:240px!important;height:auto!important;margin:0!important;padding:18px!important;
+    transform:none!important;animation:none!important;overflow-y:auto!important;
+    display:flex!important;flex-direction:column!important;align-items:stretch!important;justify-content:flex-start!important;gap:18px!important;
+    border:1px solid var(--sl-border)!important;border-radius:30px!important;
+    background:#fff!important;box-shadow:0 18px 46px rgba(26,29,38,.10)!important;
+  }
+  .navbar .nav-main{display:flex!important;flex:1 1 auto!important;flex-direction:column!important;align-items:stretch!important;gap:24px!important;min-width:0!important}
+  .navbar .brand{display:flex!important;align-items:center!important;gap:11px!important;padding:2px 4px 18px!important;border-bottom:1px solid var(--sl-border)!important}
+  .navbar .brand-mark{width:42px!important;height:42px!important;flex:0 0 42px!important;border-radius:14px!important}
+  .navbar .brand-name{font-size:14px!important;letter-spacing:-.02em!important}
+  .navbar .nav-links{display:flex!important;flex-direction:column!important;align-items:stretch!important;gap:7px!important}
+  .navbar .nav-link{
+    position:relative!important;min-height:44px!important;width:100%!important;padding:0 14px!important;
+    display:flex!important;align-items:center!important;justify-content:flex-start!important;gap:11px!important;
+    border-radius:15px!important;font-size:12px!important;text-align:left!important;
+  }
+  .navbar .nav-link::before{width:18px!important;text-align:center!important;color:#94A3B8!important;font-size:15px!important}
+  .navbar .nav-link[href*="dashboard"]::before{content:"⌂"}
+  .navbar .nav-link[href*="booking"]::before{content:"◷"}
+  .navbar .nav-link[href*="machines" i]::before,.navbar .nav-link[href="#fleet"]::before{content:"◉"}
+  .navbar .nav-link[href="#overview"]::before{content:"▦"}
+  .navbar .nav-link[href="#bookings"]::before{content:"▣"}
+  .navbar .nav-link[href="#accounts"]::before{content:"◎"}
+  .navbar .nav-link[href="#settings"]::before{content:"⚙"}
+  .navbar .nav-link.active::before,.navbar .nav-link:hover::before{color:var(--sl-purple)!important}
+  .navbar .nav-link.active::after{
+    content:""!important;position:absolute!important;left:5px!important;right:auto!important;top:13px!important;bottom:13px!important;
+    width:3px!important;height:auto!important;border-radius:999px!important;background:var(--sl-purple)!important;box-shadow:none!important;
+  }
+  .navbar>.session-actions{margin-top:auto!important}
+  .navbar .session-actions{display:grid!important;grid-template-columns:1fr 1fr!important;gap:8px!important;width:100%!important}
+  .navbar .switch-user-button,.navbar .logout-button{min-width:0!important;width:100%!important;padding:0 9px!important}
+  .navbar .profile{
+    margin-top:auto!important;padding:13px!important;display:grid!important;grid-template-columns:38px minmax(0,1fr)!important;
+    align-items:center!important;gap:10px!important;border:1px solid var(--sl-border)!important;border-radius:20px!important;background:#F8FAFC!important;
+  }
+  .navbar .profile-circle{width:38px!important;height:38px!important}
+  .navbar .profile-copy{min-width:0!important}
+  .navbar .profile-name{max-width:100%!important}
+  .navbar .profile .session-actions{grid-column:1/-1!important;margin-top:4px!important}
+  html body.dashboard-page .container{width:min(1180px,calc(100% - 40px))!important}
+  html body.booking-page .booking-wrap{margin-top:28px!important}
+  html body.admin-page .admin-dock{display:none!important}
+  html{scroll-padding-top:20px}
+}
+
+@media(max-width:900px){
+  html body.dashboard-page,html body.booking-page{padding-left:0!important;padding-top:72px!important}
+  html body.dashboard-page .navbar,html body.booking-page .navbar{
+    position:fixed!important;inset:0 auto 0 0!important;z-index:90!important;
+    width:min(84vw,300px)!important;height:100dvh!important;margin:0!important;padding:22px 18px!important;
+    transform:translateX(-105%)!important;animation:none!important;overflow-y:auto!important;
+    display:flex!important;flex-direction:column!important;align-items:stretch!important;justify-content:flex-start!important;gap:18px!important;
+    border:0!important;border-right:1px solid var(--sl-border)!important;border-radius:0 28px 28px 0!important;
+    background:#fff!important;box-shadow:0 24px 70px rgba(26,29,38,.18)!important;transition:transform .25s ease!important;
+  }
+  html body.sidebar-open .navbar{transform:translateX(0)!important}
+  .navbar .nav-main{display:flex!important;flex:1 1 auto!important;flex-direction:column!important;align-items:stretch!important;gap:22px!important}
+  .navbar .brand{padding:0 4px 18px!important;border-bottom:1px solid var(--sl-border)!important}
+  .navbar .nav-links{display:flex!important;flex-direction:column!important;align-items:stretch!important;gap:7px!important;background:transparent!important}
+  .navbar .nav-link{width:100%!important;min-height:44px!important;justify-content:flex-start!important;padding:0 14px!important;border-radius:15px!important}
+  .navbar>.session-actions{margin-top:auto!important}
+  .navbar .session-actions{display:grid!important;grid-template-columns:1fr 1fr!important;width:100%!important;gap:8px!important}
+  .navbar .profile{margin-top:auto!important;padding:13px!important;display:grid!important;grid-template-columns:38px 1fr!important;gap:10px!important;border:1px solid var(--sl-border)!important;border-radius:20px!important;background:#F8FAFC!important}
+  .navbar .profile .session-actions{grid-column:1/-1!important}
+  .sidebar-toggle{
+    position:fixed;display:grid;place-content:center;gap:4px;left:14px;top:14px;z-index:100;
+    width:46px;height:46px;padding:0;border:1px solid var(--sl-border);border-radius:15px;
+    background:#fff;box-shadow:0 10px 28px rgba(26,29,38,.12);cursor:pointer;
+  }
+  .sidebar-toggle span{display:block;width:19px;height:2px;border-radius:999px;background:#475569;transition:transform .2s ease,opacity .2s ease}
+  .sidebar-open .sidebar-toggle span:nth-child(1){transform:translateY(6px) rotate(45deg)}
+  .sidebar-open .sidebar-toggle span:nth-child(2){opacity:0}
+  .sidebar-open .sidebar-toggle span:nth-child(3){transform:translateY(-6px) rotate(-45deg)}
+  .sidebar-overlay{position:fixed;display:block;inset:0;z-index:80;border:0;background:rgba(15,23,42,.35);opacity:0;visibility:hidden;transition:.25s ease}
+  .sidebar-open .sidebar-overlay{opacity:1;visibility:visible}
+  html body.admin-page .admin-dock{display:flex!important}
+}
