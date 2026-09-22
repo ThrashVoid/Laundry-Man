@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <meta name="theme-color" content="#F8F9FC">
-    <title>Smart Laundry — Book a Slot</title>
+    <title>LaundryMan — Book a Slot</title>
     <link rel="stylesheet" href="style.css">
     <link rel="stylesheet" href="theme-light.css?v=ui8">
     <script src="app-shell.js?v=ui4" defer></script>
@@ -12,11 +12,11 @@
 <body class="booking-page">
     <nav class="navbar" aria-label="Primary navigation">
         <div class="nav-main">
-            <a class="brand" href="dashboard.html" aria-label="Smart Laundry home">
+            <a class="brand" href="dashboard.html" aria-label="LaundryMan home">
                 <span class="brand-mark" aria-hidden="true">
                     <svg viewBox="0 0 24 24" fill="none"><path d="M7 4.5h10M6 7.5h12v8.8A3.2 3.2 0 0 1 14.8 19H9.2A3.2 3.2 0 0 1 6 16.3V7.5Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M9 11.5c1.1 1.1 2.2 1.1 3.3 0s2.2-1.1 3.3 0" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
                 </span>
-                <span class="brand-name">Smart Laundry</span>
+                <span class="brand-name">LaundryMan</span>
             </a>
             <div class="nav-links">
                 <a class="nav-link" href="dashboard.html">Dashboard</a>
@@ -139,7 +139,7 @@ document.getElementById("linkBookingNfc").addEventListener("click", async functi
     const status = document.getElementById("bookingNfcStatus");
     button.disabled = true;
     button.textContent = "Scanning nearby readers...";
-    status.textContent = "Select the SLWS ESP32 from the Bluetooth picker, then hold your card near the PN532 reader.";
+    status.textContent = "Select the LaundryMan controller (SLWS-ESP32) from the Bluetooth picker, then hold your card near the PN532 reader.";
     status.style.color = "";
     try {
         const result = await SLWSBluetooth.scanNfcCard();

@@ -1,4 +1,4 @@
-# 🧺 SLWS — Smart Laundry Working System
+# 🧺 LaundryMan
 
 > A campus laundry experience that makes machine availability, time-slot booking, and laundry operations simple, visible, and ready to grow into a connected hardware system.
 
@@ -7,9 +7,9 @@
 ![Storage](https://img.shields.io/badge/storage-localStorage-e7f4ff?style=flat-square)
 ![Hardware](https://img.shields.io/badge/hardware-ESP32%20%2B%20PN532-f6c453?style=flat-square)
 
-## ✨ What is SLWS?
+## ✨ What is LaundryMan?
 
-SLWS is a student-focused laundry booking system for campus or hostel environments. Students can see machine availability, choose an available slot, and manage their booking. Administrators can manage users, machines, bookings, and operating rules from a dedicated console.
+LaundryMan is a student-focused laundry booking system for campus or hostel environments. Students can see machine availability, choose an available slot, and manage their booking. Administrators can manage users, machines, bookings, and operating rules from a dedicated console.
 
 The current build is a polished, local-first prototype. It is deliberately structured so the UI can later connect to a real backend, ESP32 controller, and PN532 NFC reader without rebuilding the product experience.
 
@@ -17,7 +17,7 @@ The current build is a polished, local-first prototype. It is deliberately struc
 
 ### Student experience
 
-- Animated **SLWS opening screen**: *Smart Laundry Working System*
+- Animated **LaundryMan opening screen**: *LaundryMan*
 - Registration-number and Wi-Fi-password login
 - Student registration with email capture
 - Responsive dashboard for phones, tablets, and desktop
@@ -63,14 +63,14 @@ The current build is a polished, local-first prototype. It is deliberately struc
 ## 🗂️ Project structure
 
 ```text
-├── index.html       # SLWS opening screen and student login
+├── index.html       # LaundryMan opening screen and student login
 ├── signup.html      # Student registration and card-linking entry point
 ├── dashboard.html   # Student dashboard and machine overview
 ├── booking.html     # Date and slot selection / booking confirmation
 ├── support.html     # Student complaint and support-email handoff
 ├── admin.html       # Local administrator console
 ├── assets/
-│   └── slws-logo.svg # Reusable SLWS washer logo / mailbox profile image
+│   └── slws-logo.svg # Reusable LaundryMan washer logo / mailbox profile image
 ├── app.js           # Shared local data, policies, and session helpers
 ├── script.js        # Login behavior
 ├── motion.js        # Lightweight UI motion system
@@ -95,7 +95,7 @@ The support inbox address is not displayed in the app UI. The student email is s
 
 To enable delivery, connect the Resend Vercel Marketplace integration and make sure `RESEND_API_KEY` is available to the project. The sender address is `support@slws.app`; its domain must be verified in Resend before real support emails can be delivered.
 
-`assets/slws-logo.svg` is the reusable SLWS logo for the support mailbox or other project profiles.
+`assets/slws-logo.svg` is the reusable LaundryMan logo for the support mailbox or other project profiles.
 
 ## 🧪 Demo access
 
@@ -120,7 +120,7 @@ Before a campus deployment, move authentication, booking validation, administrat
 - [x] Admin management console
 - [x] One-hour booking rules and Sunday maintenance
 - [x] Mobile-friendly responsive UI
-- [x] SLWS opening experience and account switching
+- [x] LaundryMan opening experience and account switching
 - [x] Student support form with secure, direct email delivery
 - [ ] Booking-history view and cancellation flow for students
 - [ ] Clear loading, empty, error, and offline states across every page
