@@ -12,7 +12,7 @@ The laptop needs internet, an open admin tab, Bluetooth range, and must remain a
 2. Configure `DATABASE_URL`, the server session settings, `HARDWARE_SYNC_SECRET`, and `NFC_HMAC_SECRET`. Provision matching hardware/NFC secrets into the sketch privately; never commit real values. Database initialization adds sync tracking columns.
 3. Compile and flash the sketch with the ESP32 Arduino core and its BLE/SD/Preferences libraries, ArduinoJson 6, Adafruit PN532, and RTClib (plus their dependencies). Compilation and physical validation are still required; they have not been completed for this revision.
 4. Fit the SD card and DS3231. The first signed browser sync establishes UTC time. An invalid RTC prevents relay authorization.
-5. Keep relay loads disconnected. `RELAY_OUTPUTS_ENABLED` defaults to false. Verify the actual module polarity and safe boot behavior using a low-voltage test load before commissioning. Software cannot guarantee inactive floating relay inputs: use appropriate electrical pull resistors/interlocks. Do not connect mains appliances during prototype testing.
+5. Keep relay loads disconnected. This fixed build enables `RELAY_OUTPUTS_ENABLED`. Verify the actual module polarity and safe boot behavior using a low-voltage test load before commissioning. Software cannot guarantee inactive floating relay inputs: use appropriate electrical pull resistors/interlocks. Do not connect mains appliances during prototype testing.
 6. Sign in as an admin, pair, and inspect the automatic-sync status and confirmed installation time. Check SD contents and database events before any relay demonstration.
 
 ## Local storage

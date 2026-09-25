@@ -6,7 +6,7 @@
 #include <freertos/queue.h>
 
 // Commission using a low-voltage load before changing either setting.
-constexpr bool RELAY_OUTPUTS_ENABLED = false;
+constexpr bool RELAY_OUTPUTS_ENABLED = true; // Set false for dry-run; event logging still works.
 constexpr bool RELAY_ACTIVE_LOW = true;
 constexpr size_t MAX_PACKET_BYTES = 32768;
 struct Reservation {
@@ -44,12 +44,17 @@ bool appendLine(const char *path,const String &line) {
   if(!ok){sdReady=false;allOff();} return ok;
 }
 bool logEvent(const char *type,const Reservation &entry) {
+  if(!sdReady||!rtcReady)return false;
+  const String occurredAt=String(rtc.now().timestamp())+"Z";
+  const String eventId=deviceId+":"+bootId+":"+String(++sequence);
   DynamicJsonDocument doc(512);
-  doc["id"]=deviceId+":"+bootId+":"+String(++sequence);doc["type"]=type;
-  doc["occurredAt"]=String(rtc.now().timestamp())+"Z";
+  doc["id"]=eventId;doc["type"]=type;doc["occurredAt"]=occurredAt;
   doc["payload"]["bookingID"]=entry.id;doc["payload"]["machineID"]=entry.machine;
   String line;serializeJson(doc,line);
-  return appendLine("/pending-events.ndjson",line)&&appendLine("/events.ndjson",line);
+  if(!appendLine("/pending-events.ndjson",line)||!appendLine("/events.ndjson",line))return false;
+  if(!SD.exists("/events.csv"))appendLine("/events.csv","timestamp,event,bookingID,machineID");
+  appendLine("/events.csv",occurredAt+","+String(type)+","+entry.id+","+entry.machine);
+  return true;
 }
 void checkRelays() {
   uint32_t now=rtcReady?rtc.now().unixtime():0;
@@ -192,7 +197,7 @@ class Connections:public BLEServerCallbacks {
 void scan() {
   if(!readerReady)return;
   if(manualScan&&millis()-scanStarted>15000){requestId=scanRequestId;manualScan=false;error("No NFC tag detected");return;}
-  if(!manualScan&&(!RELAY_OUTPUTS_ENABLED||!configured(NFC_HMAC_SECRET)||!rtcReady||!sdReady||rtc.now().unixtime()>=expiresAt))return;
+  if(!manualScan&&(!configured(NFC_HMAC_SECRET)||!rtcReady||!sdReady||rtc.now().unixtime()>=expiresAt))return;
   uint8_t uid[7],len=0;if(!nfc.readPassiveTargetID(PN532_MIFARE_ISO14443A,uid,&len,25))return;
   String raw;for(int i=0;i<len;i++){if(uid[i]<16)raw+='0';raw+=String(uid[i],HEX);}raw.toUpperCase();
   if(manualScan){manualScan=false;requestId=scanRequestId;StaticJsonDocument<192>d;d["type"]="nfc_result";d["uid"]=raw;reply(d);return;}
