@@ -1,191 +1,66 @@
-# 🧺 LaundryMan
+# LaundryMan
 
-> A campus laundry experience that makes machine availability, time-slot booking, and laundry operations simple, visible, and ready to grow into a connected hardware system.
+LaundryMan is a campus laundry booking and operations prototype. Students can view machine availability, reserve one-hour slots, follow booking status, and contact support. Administrators can manage machines, bookings, operating hours, and access through a separate console.
 
-![Status](https://img.shields.io/badge/status-prototype-1684ff?style=flat-square)
-![Platform](https://img.shields.io/badge/platform-web%20%E2%86%92%20Android-0a6cff?style=flat-square)
-![Storage](https://img.shields.io/badge/storage-localStorage-e7f4ff?style=flat-square)
-![Hardware](https://img.shields.io/badge/hardware-ESP32%20%2B%20PN532-f6c453?style=flat-square)
+This repository contains a working web application and an experimental ESP32/PN532 controller. It is not a production-ready payment, identity, or physical access-control system.
 
-## ✨ What is LaundryMan?
+## Current implementation
 
-LaundryMan is a student-focused laundry booking system for campus or hostel environments. Students can see machine availability, choose an available slot, and manage their booking. Administrators can manage users, machines, bookings, and operating rules from a dedicated console.
-
-The current build is a polished, local-first prototype. It is deliberately structured so the UI can later connect to a real backend, ESP32 controller, and PN532 NFC reader without rebuilding the product experience.
-
-## 🚀 Current capabilities
-
-### Student experience
-
-- Animated **LaundryMan opening screen**: *LaundryMan*
-- Registration-number and Wi-Fi-password login
-- Student registration with email capture
-- Responsive dashboard for phones, tablets, and desktop
-- Live local machine-status display
-- One-hour booking slots from **8:00 AM to 6:00 PM**
-- Booking conflict and duplicate-booking protection
-- Sunday maintenance policy with booking blocked on Sundays
-- Active booking token and recent booking summary
-- Live five-step laundry tracking from booking through collection
-- Action alerts for NFC deadlines, slot readiness, active cycles, completion, and no-shows
-- Booking tickets with machine, date, time, weight, charges, and copyable support token
-- Account actions: **Switch user** and **Logout**
-- Built-in **Support** page for booking, machine, account, and NFC complaints
-- Prefilled support-email handoff, including the student’s registration number and reply-to email
-
-### NFC and hardware boundary
-
-- Student ID card linking is required before booking for real student accounts.
-- The supplied `student` / `student` demo account is intentionally NFC-exempt for UI testing.
-- Until the ESP32 + PN532 bridge is installed, the app reports a reader connection failure and does **not** fake a successful card link.
-
-### Admin console
-
-- Machine status and maintenance control
-- Machine add/remove controls and availability notes
-- Student account visibility and management
-- Booking visibility, cancellation, and cancelled-booking cleanup
-- Configurable opening/closing hours
-- Configurable Sunday maintenance policy
-
-## 🧩 Technology today
-
-| Area | Current implementation |
+| Component | Implementation |
 | --- | --- |
-| Frontend | HTML, CSS, and vanilla JavaScript |
-| Motion | CSS animations + lightweight `requestAnimationFrame` / Web Animations API helpers |
-| State | Browser `localStorage` |
-| Authentication | Local demo authentication |
-| Booking data | Local browser data |
-| Student support | Secure Vercel Function + Resend delivery |
-| Hardware | Planned ESP32 + PN532 integration |
+| Web client | HTML, CSS, and JavaScript; responsive student and admin views |
+| API | Vercel Functions for authentication, bookings, support, NFC linking, and hardware synchronization |
+| Persistence | Neon PostgreSQL for users, sessions, bookings, machines, support tickets, and audit events |
+| Authentication | Registration-number/password and verified university Google sign-in; server-side sessions |
+| Hardware prototype | ESP32, PN532 NFC reader, RTC, and MicroSD; BLE bridge through a supported browser |
 
-## 🗂️ Project structure
+The API and database—not browser storage—are intended to be authoritative for bookings and access decisions. The browser uses local storage for client-side state and preferences. Booking conflicts are protected by a database constraint. Hardware schedules use a signed protocol; controller installation and physical operation have not been validated in this repository.
 
-```text
-├── index.html       # LaundryMan opening screen and student login
-├── signup.html      # Student registration and card-linking entry point
-├── dashboard.html   # Student dashboard and machine overview
-├── booking.html     # Date and slot selection / booking confirmation
-├── support.html     # Student complaint and support-email handoff
-├── admin.html       # Local administrator console
-├── assets/
-│   └── slws-logo.svg # Reusable LaundryMan washer logo / mailbox profile image
-├── app.js           # Shared local data, policies, and session helpers
-├── script.js        # Login behavior
-├── motion.js        # Lightweight UI motion system
-└── style.css        # Responsive liquid-glass design system
-```
+## Product scope
 
-## ▶️ Run locally
+- Students: machine status, slot booking, booking tickets and history, laundry progress display, in-app alerts, and support requests.
+- Administrators: fleet and availability controls, booking oversight, operating policy, account visibility, and hardware-sync status.
+- Controller prototype: NFC scans and event exchange through a nearby browser-admin bridge. Relay outputs are disabled by default pending commissioning.
 
-No package installation is required.
+Displayed laundry progress depends on backend and controller events. Browser alerts are not background push notifications. Charges shown in the booking flow are a prototype and do not process real payments.
 
-1. Clone or download this repository.
-2. Open `index.html` in a modern browser, or serve the folder through any simple static web server.
-3. Use the app in a fresh browser profile when testing first-run or local-storage behavior.
+## Development setup
 
-> **Note:** `localStorage` is per browser/device. Clearing browser site data resets locally created accounts, bookings, machine settings, and sessions.
+1. Install a compatible Node.js runtime and the dependencies declared in `package.json`.
+2. Copy `.env.example` to a local `.env` file and provide your own database, authentication, email, and hardware secrets. Never commit the populated file.
+3. Provision a PostgreSQL database and configure the required environment variables in your deployment platform.
+4. Serve the site and API together through the Vercel development environment. Opening `index.html` directly does not provide the API or database.
 
-## 📨 Student support
+The required variables are documented in `.env.example`. Configure `ADMIN_EMAILS` with authorized university accounts for a new deployment; do not use example or personal addresses from source history as an access policy. Hardware firmware must be provisioned separately with matching secrets and tested on real equipment.
 
-Students can select **Need help? Contact support** from the dashboard or booking page. The Support page collects their reply-to email, topic, and issue details, then sends the request directly to the support inbox through a server-side Vercel Function.
+## Deployment and security status
 
-The support inbox address is not displayed in the app UI. The student email is set as the email’s Reply-To address, so administrators can reply directly from the received message.
+This is a prototype. Do not use it for real student identity, paid transactions, or machine control until these controls are completed and independently tested:
 
-To enable delivery, connect the Resend Vercel Marketplace integration and make sure `RESEND_API_KEY` is available to the project. The sender address is `support@slws.app`; its domain must be verified in Resend before real support emails can be delivered.
+- Verify university identity and registration ownership before account creation; remove any demo account and its sessions from deployed databases.
+- Add durable login and email-verification rate limits, stronger password policy, account recovery, and abuse monitoring.
+- Replace browser-supplied NFC UIDs with possession-proof card enrollment; authenticate BLE peers and controller-origin events.
+- Commission wiring, isolation, relay interlocks, fail-safe behavior, and physical-device tests before enabling relay outputs.
+- Add production monitoring, backups, accessibility and end-to-end tests, and real background notifications if required.
 
-`assets/slws-logo.svg` is the reusable LaundryMan logo for the support mailbox or other project profiles.
+Keep deployment credentials in the hosting provider's secret store. Review administrator grants and database contents separately from this repository. Public source is inspectable by design; security must rely on verified identities, authorization, secret management, and tested server-side controls—not on hiding implementation details.
 
-## 🔐 Important prototype limitations
-
-This version intentionally has **no production backend**. Browser data can be changed by someone with access to the same browser profile, so it must not be used as the authority for real booking, identity, or access-control decisions.
-
-Before a campus deployment, move authentication, booking validation, administrator permissions, and card-UID verification to a backend service.
-
-## 🛣️ Product roadmap
-
-### Phase 1 — Finish the web prototype
-
-- [x] Student registration and login
-- [x] Admin management console
-- [x] One-hour booking rules and Sunday maintenance
-- [x] Mobile-friendly responsive UI
-- [x] LaundryMan opening experience and account switching
-- [x] Student support form with secure, direct email delivery
-- [ ] Booking-history view and cancellation flow for students
-- [ ] Clear loading, empty, error, and offline states across every page
-- [ ] Accessibility audit: keyboard navigation, contrast, screen-reader labels
-- [x] Light professional visual theme and responsive tracking ticket
-- [x] In-app and opt-in browser alerts derived from authoritative booking status
-
-### Phase 2 — Real data and security
-
-- [ ] API service and PostgreSQL database
-- [ ] Server-side registration, login, password hashing, and sessions
-- [ ] Role-based access control for students and administrators
-- [ ] Transaction-safe booking conflict checks
-- [ ] Audit log for machine, policy, and booking changes
-- [ ] Email verification, password reset, and account recovery
-- [ ] Support-request rate limiting and support-ticket tracking
-- [ ] Centralized maintenance calendar and announcements
-
-### Phase 3 — ESP32 + PN532 integration
-
-- [ ] Connect ESP32 controller to the network securely
-- [ ] Read student-card UIDs using PN532
-- [ ] Register and verify card-to-student links through the backend
-- [ ] Replace the current reader-failure placeholder with a verified bridge call
-- [ ] Display real machine telemetry and availability
-- [ ] Record machine cycles, faults, maintenance state, and usage history
-- [x] Protocol-2 signed schedule transport and explicit protocol-1 upgrade warning
-
-### Phase 4 — Android app
-
-- [ ] Package the web experience with **Capacitor**
-- [ ] Build and sign the Android application in Android Studio
-- [ ] Add native Bluetooth/Wi-Fi support where required for ESP32 communication
-- [ ] Add push notifications for booking reminders and maintenance updates
-- [ ] Add secure mobile session storage and offline-friendly views
-- [ ] Publish an Android App Bundle when production readiness is complete
-
-### Phase 5 — Operations and scale
-
-- [ ] Deploy a secure API and managed database
-- [ ] Add monitoring, error reporting, backups, and rate limits
-- [ ] Support multiple hostels, buildings, machine groups, and campuses
-- [ ] Add machine utilization analytics and maintenance forecasting
-- [ ] Add payment or credit workflows if the institution requires them
-
-## 🧠 Intended architecture
+## Repository layout
 
 ```text
-Student Web / Android App
-          │
-          ▼
-Secure API + Authentication + Booking Service
-          │
-          ├──────────► PostgreSQL database
-          │
-          └──────────► ESP32 bridge ──► PN532 NFC reader / machine telemetry
+api/         Server-side endpoints and database access
+firmware/    Experimental ESP32/PN532 controller
+tests/       Automated checks
+assets/      Shared visual assets
+*.html       Student and administrator pages
+app.js       Shared browser state and policy helpers
+style.css    Application styles
+vercel.json  Hosting routes
 ```
 
-The backend—not the browser—will be the source of truth for identity, card verification, booking conflicts, machine state, and admin permissions.
+## Project status
 
-## 🤝 Contributing
+LaundryMan is under active development. The web interface and API are implemented, but physical controller commissioning and several production security controls remain incomplete. The repository is provided for project review and collaboration; it should not be interpreted as evidence that the system has been certified or approved for production use.
 
-1. Create a feature branch.
-2. Keep UI changes responsive from small Android screens through desktop.
-3. Do not replace real integrations with hardcoded demo responses.
-4. Preserve the booking policy and existing data contracts unless the change deliberately migrates them.
-5. Test login, registration, Sunday blocking, booking conflicts, admin access, and account switching before opening a pull request.
+An Android app is not part of the current release. It may be considered in the future after the web system is production-ready.
 
----
-
-Built for a smoother campus laundry routine. 💙
-
-## Secure booking + hardware deployment
-
-Bookings are backed by Neon Postgres and protected by one active reservation per machine, date, and start time. Configure `DATABASE_URL`, `SESSION_SECRET`, `NFC_HMAC_SECRET`, `HARDWARE_SYNC_SECRET`, `GOOGLE_CLIENT_ID`, `RESEND_API_KEY`, and `OTP_SECRET` in Vercel before deployment.
-
-Google-authenticated administrators are allowlisted through `ADMIN_EMAILS`;. The production BLE controller target is [firmware/slws_secure_controller/slws_secure_controller.ino](firmware/slws_secure_controller/slws_secure_controller.ino). It requires an ESP32, PN532, MicroSD card, DS3231 RTC, and correctly rated isolated relay modules. The SD card caches signed schedules and relay/no-show events; Neon remains the booking authority.
