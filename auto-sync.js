@@ -3,7 +3,7 @@
   root.createLaundryAutoSync = function ({ ble, api, online = () => navigator.onLine,
     onState = () => {}, schedule = setTimeout, unschedule = clearTimeout, now = Date.now }) {
     let enabled = false, timer, running, abort, generation = 0, retry = 0, rerun = false;
-    let receiptRevision = '', lastSuccess = null;
+    let receiptRevision = '', lastSuccess = null, forceClockSync = false;
     const publish = (status, message, extra = {}) => onState({ enabled, status, message, lastSuccess, ...extra });
     const later = delay => { unschedule(timer); if (enabled) timer = schedule(() => { void request(); }, delay); };
     async function cycle() {
@@ -23,8 +23,10 @@
         if (packet?.version !== 2 || !packet.revision || packet.deviceId !== info.deviceId) throw new Error('Website and firmware sync versions do not match.');
         if (events.some(event => !result.acknowledgedEventIds?.includes(event.id))) throw new Error('Database did not acknowledge every event. Local logs retained.');
         // A signed clock update is required after boot; do not repeatedly move a running clock.
-        if (!info.rtcReady || Math.abs(info.epoch - result.clock.epoch) > 5) {
-          await ble.setClock(result.clock); check();
+        if (forceClockSync || !info.rtcReady || Math.abs(info.epoch - result.clock.epoch) > 5) {
+          await ble.setClock(result.clock);
+          check();
+          forceClockSync = false;
         }
         if (events.length) { await ble.acknowledgeEvents(result.acknowledgement); check(); }
         let installed = info;
@@ -70,7 +72,14 @@
       start() { if (!enabled) { enabled = true; generation++; retry = 0; receiptRevision = ''; } return request(); },
       request,
       stop(message = 'Automatic sync paused.') { enabled = false; generation++; unschedule(timer); abort?.abort(); publish('paused', message); },
-      connectionChanged() { generation++; receiptRevision = ''; abort?.abort(); unschedule(timer); if (enabled) later(1000); },
+      connectionChanged() {
+        generation++;
+        receiptRevision = '';
+        forceClockSync = true;
+        abort?.abort();
+        unschedule(timer);
+        if (enabled) later(1000);
+      },
       get enabled() { return enabled; }
     };
   };
