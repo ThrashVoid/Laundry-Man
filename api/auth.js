@@ -84,7 +84,7 @@ export default async function handler(req, res) {
       if (!process.env.RESEND_API_KEY || !process.env.OTP_SECRET) throw Object.assign(new Error('Email verification is not configured yet.'), { status: 503 });
       const code = String(crypto.randomInt(100000, 1000000));
       const token = encodeOtp({ email: String(email).toLowerCase(), code, expires: Date.now() + 10 * 60 * 1000, nonce: crypto.randomBytes(12).toString('hex') });
-      const response = await fetch('https://api.resend.com/emails', { method: 'POST', headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ from: process.env.RESEND_FROM_EMAIL || 'LaundryMan <onboarding@resend.dev>', to: [email], subject: 'Your LaundryMan verification code', html: `<p>Your LaundryMan verification code is <strong>${code}</strong>.</p><p>It expires in 10 minutes. If you did not request it, you can ignore this email.</p>` }) });
+      const response = await fetch('https://api.resend.com/emails', { method: 'POST', headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ from: process.env.RESEND_FROM_EMAIL || 'Washqira <onboarding@resend.dev>', to: [email], subject: 'Your Washqira verification code', html: `<p>Your Washqira verification code is <strong>${code}</strong>.</p><p>It expires in 10 minutes. If you did not request it, you can ignore this email.</p>` }) });
       if (!response.ok) throw Object.assign(new Error('Could not send the verification email.'), { status: 502 });
       return res.status(200).json({ token });
     } catch (error) { return fail(res, error); }

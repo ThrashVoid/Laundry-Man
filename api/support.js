@@ -3,7 +3,7 @@ import { requireUser, audit } from './lib/auth.js';
 import { body, method, fail } from './lib/http.js';
 
 const SUPPORT_INBOX = 'slwssupport@gmail.com';
-const fromAddress = () => process.env.RESEND_FROM_EMAIL || 'LaundryMan <onboarding@resend.dev>';
+const fromAddress = () => process.env.RESEND_FROM_EMAIL || 'Washqira <onboarding@resend.dev>';
 const clean = (value, limit) => typeof value === 'string' ? value.trim().slice(0, limit) : '';
 const escapeHtml = value => value.replace(/[&<>"']/g, character => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[character]));
 const ticket = row => ({
@@ -43,8 +43,8 @@ export default async function handler(request, response) {
         method:'POST',
         headers:{Authorization:`Bearer ${process.env.RESEND_API_KEY}`,'Content-Type':'application/json'},
         body:JSON.stringify({
-          from:fromAddress(),to:[SUPPORT_INBOX],reply_to:email,subject:`[LaundryMan Support ${ticketID}] ${topic}`,
-          html:`<h2>New LaundryMan support ticket ${ticketID}</h2><p><strong>Student:</strong> ${escapeHtml(user.name || user.student_id || 'Student')}</p><p><strong>Registration number:</strong> ${escapeHtml(user.student_id || 'Not supplied')}</p><p><strong>Reply-to:</strong> ${escapeHtml(email)}</p><p><strong>Topic:</strong> ${escapeHtml(topic)}</p><hr><p style="white-space:pre-wrap">${escapeHtml(message)}</p>`
+          from:fromAddress(),to:[SUPPORT_INBOX],reply_to:email,subject:`[Washqira Support ${ticketID}] ${topic}`,
+          html:`<h2>New Washqira support ticket ${ticketID}</h2><p><strong>Student:</strong> ${escapeHtml(user.name || user.student_id || 'Student')}</p><p><strong>Registration number:</strong> ${escapeHtml(user.student_id || 'Not supplied')}</p><p><strong>Reply-to:</strong> ${escapeHtml(email)}</p><p><strong>Topic:</strong> ${escapeHtml(topic)}</p><hr><p style="white-space:pre-wrap">${escapeHtml(message)}</p>`
         })
       });
       deliveryStatus = mailResponse.ok ? 'Delivered' : 'Queued';
