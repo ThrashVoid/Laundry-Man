@@ -1,18 +1,18 @@
-# LaundryMan
+# Washqira
 
 ### Campus laundry, without the guesswork.
 
-LaundryMan brings the shared laundry room into one connected experience. Students can see which machines are available, reserve a convenient time, follow their laundry, and get help when something goes wrong. Operators get a clearer picture of bookings, machines, and the day-to-day running of the space.
+Washqira brings the shared laundry room into one connected experience. Students can see which machines are available, reserve a convenient time, follow their laundry, and get help when something goes wrong. Operators get a clearer picture of bookings, machines, and the day-to-day running of the space.
 
-[![LaundryMan dashboard preview — watch the website demo](LaundryMan-dashboard.jpg)](https://github.com/Thrash-PRX/Laundry-Man/raw/refs/heads/replace-with-fixed-rich-motion-build/LaundryMan-demo.mp4)
+[![Washqira dashboard preview — watch the website demo](LaundryMan-dashboard.jpg)](https://github.com/Thrash-PRX/Laundry-Man/raw/refs/heads/replace-with-fixed-rich-motion-build/LaundryMan-demo.mp4)
 
-**[Watch or download the website demo](https://github.com/Thrash-PRX/Laundry-Man/raw/refs/heads/replace-with-fixed-rich-motion-build/LaundryMan-demo.mp4)** · A guided look through the LaundryMan web experience. Repository access is required while the project is private.
+**[Watch or download the website demo](https://github.com/Thrash-PRX/Laundry-Man/raw/refs/heads/replace-with-fixed-rich-motion-build/LaundryMan-demo.mp4)** · A guided look through the Washqira web experience. Repository access is required while the project is private.
 
 ## The problem we are solving
 
 In a busy hostel, doing laundry can mean walking to the laundry room just to discover every machine is occupied. Even after finding one, students may have no reliable way to reserve a slot, know when a cycle should finish, or report a problem. Administrators face a different version of the same issue: limited visibility into availability, bookings, and machine condition.
 
-LaundryMan is our attempt to make that shared space easier to use and easier to manage. It connects the student journey—from planning to collection—with the operational view needed to keep the room running.
+Washqira is our attempt to make that shared space easier to use and easier to manage. It connects the student journey—from planning to collection—with the operational view needed to keep the room running.
 
 ## One journey, from booking to collection
 
@@ -21,7 +21,7 @@ LaundryMan is our attempt to make that shared space easier to use and easier to 
 3. **Stay informed as the cycle progresses.** Status indicators, time information, and in-app alerts help students understand what needs attention and when to return.
 4. **Get support without losing context.** Students can raise an issue, while the administrative view helps the team see bookings and machine availability together.
 
-![LaundryMan booking interface](LaundryMan-booking.jpg)
+![Washqira booking interface](LaundryMan-booking.jpg)
 
 ## Built for both sides of the laundry room
 
@@ -32,7 +32,7 @@ LaundryMan is our attempt to make that shared space easier to use and easier to 
 | Follow a booking ticket and laundry-status timeline | Monitor availability and controller connection |
 | Receive in-app updates and contact support | Review accounts and support requests |
 
-The web interface is designed for desktop and mobile use. Rather than treating the dashboard as the whole product, LaundryMan follows the complete flow: account access, machine discovery, reservation, status, support, and administration.
+The web interface is designed for desktop and mobile use. Rather than treating the dashboard as the whole product, Washqira follows the complete flow: account access, machine discovery, reservation, status, support, and administration.
 
 ## The connected-machine idea
 
@@ -53,7 +53,7 @@ Some boundaries are deliberate and important:
 
 ## Where we are heading
 
-Our next milestone is to make the complete journey reliable beyond the demo: secure card verification, robust device communication, production-grade notifications, deeper booking controls, and validated hardware safety. Longer term, LaundryMan could support multiple hostels, machine-fault reporting, and operational insight that helps administrators improve availability rather than merely react to complaints.
+Our next milestone is to make the complete journey reliable beyond the demo: secure card verification, robust device communication, production-grade notifications, deeper booking controls, and validated hardware safety. Longer term, Washqira could support multiple hostels, machine-fault reporting, and operational insight that helps administrators improve availability rather than merely react to complaints.
 
-LaundryMan is currently a **web-first prototype**. An Android app is not part of this release; it may be considered after the core web and connected-machine experience are ready for real deployment.
+Washqira is currently a **web-first prototype**. An Android app is not part of this release; it may be considered after the core web and connected-machine experience are ready for real deployment.
 
