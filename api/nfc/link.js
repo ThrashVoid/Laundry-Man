@@ -1,7 +1,7 @@
 import crypto from 'crypto';
-import { ensureSchema, sql, cancelExpiredNfcBookings } from '../lib/db.js';
-import { requireUser, audit } from '../lib/auth.js';
-import { body, method, fail } from '../lib/http.js';
+import { ensureSchema, sql, cancelExpiredNfcBookings } from '../lib/_db.js';
+import { requireUser, audit } from '../lib/_auth.js';
+import { body, method, fail } from '../lib/_http.js';
 const hmac = uid => crypto.createHmac('sha256',process.env.NFC_HMAC_SECRET || process.env.SESSION_SECRET || '').update(String(uid).trim().toUpperCase()).digest('hex');
 export default async function handler(req,res){
   if(!method(req,res,['POST'])) return; const user=await requireUser(req,res); if(!user) return;

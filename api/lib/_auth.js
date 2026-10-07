@@ -1,5 +1,5 @@
 import crypto from 'crypto';
-import { ensureSchema, sql, id } from './db.js';
+import { ensureSchema, sql, id } from './_db.js';
 
 const cookieName = 'slws_session';
 const secure = process.env.NODE_ENV === 'production' ? '; Secure' : '';

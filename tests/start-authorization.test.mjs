@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
-import { authorizeStart, hardwareSign, verifyStartReceipt } from '../api/lib/start-authorization.js';
+import { authorizeStart, hardwareSign, verifyStartReceipt } from '../api/lib/_start-authorization.js';
 process.env.HARDWARE_SYNC_SECRET = 'hardware-test-secret-'.repeat(3);
 process.env.NFC_HMAC_SECRET = 'nfc-test-secret-'.repeat(3);
 const start = Date.parse('2026-10-07T06:30:00Z')/1000;

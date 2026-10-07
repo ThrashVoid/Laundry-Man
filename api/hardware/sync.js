@@ -1,1 +1,1 @@
-export { default } from '../lib/sync-handler.js';
+export { default } from '../lib/_sync-handler.js';

@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises';
 import vm from 'node:vm';
 import crypto from 'node:crypto';
 
-const source = await readFile(new URL('../api/lib/auth.js', import.meta.url), 'utf8');
+const source = await readFile(new URL('../api/lib/_auth.js', import.meta.url), 'utf8');
 async function fixture({ allowed = true, method = 'google', valid = true } = {}) {
   const queries = [];
   const context = vm.createContext({ process: { env: { OTP_SECRET: 'test-only' } }, Buffer });

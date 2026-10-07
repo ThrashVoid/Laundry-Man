@@ -1,7 +1,7 @@
-import { sql, cancelExpiredNfcBookings } from '../lib/db.js';
-import { requireUser } from '../lib/auth.js';
-import { body, method, fail } from '../lib/http.js';
-import { authorizeStart, verifyStartReceipt } from '../lib/start-authorization.js';
+import { sql, cancelExpiredNfcBookings } from '../lib/_db.js';
+import { requireUser } from '../lib/_auth.js';
+import { body, method, fail } from '../lib/_http.js';
+import { authorizeStart, verifyStartReceipt } from '../lib/_start-authorization.js';
 
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');

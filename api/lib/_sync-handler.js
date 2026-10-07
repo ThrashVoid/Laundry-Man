@@ -1,7 +1,7 @@
 import crypto from 'crypto';
-import { ensureSchema, sql, cancelExpiredNfcBookings } from './db.js';
-import { requireUser, audit } from './auth.js';
-import { body, method, fail } from './http.js';
+import { ensureSchema, sql, cancelExpiredNfcBookings } from './_db.js';
+import { requireUser, audit } from './_auth.js';
+import { body, method, fail } from './_http.js';
 
 const signingKey = () => {
   const key = process.env.HARDWARE_SYNC_SECRET;

@@ -7,10 +7,10 @@ async function fixture({ signedIn=true, validReceipt=true }={}) {
   const queries=[];const context=vm.createContext({});
   const row={id:'BK1',user_id:'U1',machine_id:'M01',booking_date:'2026-10-07',start_time:'12:00:00'};
   const values={
-    '../lib/db.js':{cancelExpiredNfcBookings:async()=>{},sql:()=>async(strings,...params)=>{queries.push({text:strings.join('?'),params});return strings.join('').includes('SELECT')?[row]:[{id:'BK1'}];}},
-    '../lib/auth.js':{requireUser:async(req,res)=>{if(signedIn)return{id:'U1'};res.status(401).json({error:'Sign in'});return null;}},
-    '../lib/http.js':{body:req=>req.body,method:(req,res,allowed)=>{if(allowed.includes(req.method))return true;res.status(405).json({});return false;},fail:(res,e)=>res.status(e.status||500).json({error:e.message})},
-    '../lib/start-authorization.js':{authorizeStart:()=>({signature:'approved'}),verifyStartReceipt:()=>{if(!validReceipt)throw Object.assign(new Error('Invalid receipt'),{status:403});return'2026-10-07T06:30:01Z';}}
+    '../lib/_db.js':{cancelExpiredNfcBookings:async()=>{},sql:()=>async(strings,...params)=>{queries.push({text:strings.join('?'),params});return strings.join('').includes('SELECT')?[row]:[{id:'BK1'}];}},
+    '../lib/_auth.js':{requireUser:async(req,res)=>{if(signedIn)return{id:'U1'};res.status(401).json({error:'Sign in'});return null;}},
+    '../lib/_http.js':{body:req=>req.body,method:(req,res,allowed)=>{if(allowed.includes(req.method))return true;res.status(405).json({});return false;},fail:(res,e)=>res.status(e.status||500).json({error:e.message})},
+    '../lib/_start-authorization.js':{authorizeStart:()=>({signature:'approved'}),verifyStartReceipt:()=>{if(!validReceipt)throw Object.assign(new Error('Invalid receipt'),{status:403});return'2026-10-07T06:30:01Z';}}
   };
   const module=new vm.SourceTextModule(source,{context});
   await module.link(name=>new vm.SyntheticModule(Object.keys(values[name]),function(){for(const [key,value]of Object.entries(values[name]))this.setExport(key,value);},{context}));await module.evaluate();

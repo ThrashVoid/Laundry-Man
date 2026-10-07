@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { validateEvents, scheduleFromRows } from '../api/lib/sync-handler.js';
+import { validateEvents, scheduleFromRows } from '../api/lib/_sync-handler.js';
 const valid=()=>({id:'SLWS-01:boot:1',type:'booking_activated',occurredAt:'2026-01-01T04:30:00Z',payload:{bookingID:'BK123',machineID:'M01'}});
 test('IST booking times convert to UTC epochs',()=>{
   const [entry]=scheduleFromRows([{id:'BK1',machine_id:'M01',booking_date:'2026-09-09',start_time:'13:00:00',nfc_uid_hmac:'a'.repeat(64),status:'Confirmed'}]);

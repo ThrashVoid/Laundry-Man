@@ -1,6 +1,6 @@
-import { ensureSchema, sql, cancelExpiredNfcBookings } from '../lib/db.js';
-import { requireUser, audit, publicUser } from '../lib/auth.js';
-import { body, method, fail } from '../lib/http.js';
+import { ensureSchema, sql, cancelExpiredNfcBookings } from '../lib/_db.js';
+import { requireUser, audit, publicUser } from '../lib/_auth.js';
+import { body, method, fail } from '../lib/_http.js';
 export default async function handler(req,res){
   const user=await requireUser(req,res,true); if(!user) return;
   try { await ensureSchema(); await cancelExpiredNfcBookings(); const q=sql();

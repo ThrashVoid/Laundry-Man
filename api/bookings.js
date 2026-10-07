@@ -1,6 +1,6 @@
-import { ensureSchema, sql, cancelExpiredNfcBookings } from './lib/db.js';
-import { requireUser, audit } from './lib/auth.js';
-import { body, method, fail } from './lib/http.js';
+import { ensureSchema, sql, cancelExpiredNfcBookings } from './lib/_db.js';
+import { requireUser, audit } from './lib/_auth.js';
+import { body, method, fail } from './lib/_http.js';
 
 const isSunday = value => new Date(`${value}T12:00:00`).getDay() === 0;
 const view = b => ({

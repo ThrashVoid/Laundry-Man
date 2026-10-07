@@ -1,7 +1,7 @@
 import crypto from 'crypto';
-import { ensureSchema, sql, id } from './lib/db.js';
-import { audit, clearSession, createSession, isUniversityEmail, passwordHash, publicUser, requireUser, upsertGoogleUser, verifyPassword } from './lib/auth.js';
-import { body, fail, method } from './lib/http.js';
+import { ensureSchema, sql, id } from './lib/_db.js';
+import { audit, clearSession, createSession, isUniversityEmail, passwordHash, publicUser, requireUser, upsertGoogleUser, verifyPassword } from './lib/_auth.js';
+import { body, fail, method } from './lib/_http.js';
 
 const endpoint = req => String(req.query?.endpoint || '').split('/')[0];
 const otpKey = () => crypto.createHash('sha256').update(process.env.OTP_SECRET || '').digest();

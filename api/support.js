@@ -1,6 +1,6 @@
-import { ensureSchema, sql } from './lib/db.js';
-import { requireUser, audit } from './lib/auth.js';
-import { body, method, fail } from './lib/http.js';
+import { ensureSchema, sql } from './lib/_db.js';
+import { requireUser, audit } from './lib/_auth.js';
+import { body, method, fail } from './lib/_http.js';
 
 const SUPPORT_INBOX = 'slwssupport@gmail.com';
 const fromAddress = () => process.env.RESEND_FROM_EMAIL || 'Washqira <onboarding@resend.dev>';

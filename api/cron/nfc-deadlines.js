@@ -1,5 +1,5 @@
-import { cancelExpiredNfcBookings } from '../lib/db.js';
-import { fail } from '../lib/http.js';
+import { cancelExpiredNfcBookings } from '../lib/_db.js';
+import { fail } from '../lib/_http.js';
 
 // Reserved for a Vercel Pro (or equivalent external) minute-level scheduler.
 // It is deliberately protected so a public visitor cannot cancel reservations.

@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises';
 import vm from 'node:vm';
 import crypto from 'node:crypto';
 
-const source = await readFile(new URL('../api/lib/db.js', import.meta.url), 'utf8');
+const source = await readFile(new URL('../api/lib/_db.js', import.meta.url), 'utf8');
 async function load() {
   const logs = [];
   const context = vm.createContext({ process: { env: {} }, console: { info: (...args) => logs.push(args) } });
