@@ -69,6 +69,12 @@
             </div>
         </section>
 
+        <section class="alert-panel" id="slotStartPanel" aria-labelledby="slotStartHeading" hidden>
+            <div class="section-header"><div><p class="small-heading">Start your wash</p><h2 id="slotStartHeading">Your slot is ready</h2></div></div>
+            <p id="slotStartMessage" role="status" aria-live="polite"></p>
+            <button class="primary-button" id="slotStartButton" type="button">Connect Bluetooth &amp; scan card</button>
+            <p>Keep this page open. Tap your card on the machine’s PN532 reader when prompted.</p>
+        </section>
         <section class="alert-panel" aria-labelledby="alertHeading">
             <div class="section-header">
                 <div><p class="small-heading">Live alerts</p><h2 id="alertHeading">What needs your attention</h2></div>
@@ -144,8 +150,10 @@
 
     <script src="app.js"></script>
     <script src="remote.js"></script>
-    <script src="ble.js?v=device2"></script>
-    <script src="tracking.js?v=tracking3"></script>
+    <script src="ble.js?v=device3"></script>
+    <script src="tracking.js?v=tracking4"></script>
+    <script src="slot-start.js?v=1"></script>
+    <script src="slot-start-ui.js?v=1"></script>
     <script>
     const storedStudent = localStorage.getItem("loggedInStudent");
     if (!storedStudent) window.location.href = "index.html";
@@ -291,6 +299,7 @@
             location.replace('admin.html'); return;
         }
         LaundryApp.saveMachines(state.machines); LaundryApp.saveSettings(state.settings); LaundryApp.saveBookings(state.bookings);
+        window.dispatchEvent(new CustomEvent('slws:bookings-loaded', {detail: state.bookings}));
         document.getElementById("studentName").textContent = student.name;
         document.getElementById("studentID").textContent = student.studentID;
         document.getElementById("welcomeTitle").textContent = `Welcome, ${student.name} 👋`;
@@ -302,6 +311,7 @@
     refreshDashboardState();
     window.addEventListener('slws:ble:machine-update', displayMachines);
     window.addEventListener('online', refreshDashboardState);
+    window.addEventListener('slws:booking-started', refreshDashboardState);
     document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshDashboardState(); });
     setInterval(() => { displayMachines(); displayBookings(); refreshDashboardState(); }, 30000);
     </script>

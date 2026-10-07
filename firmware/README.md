@@ -1,5 +1,7 @@
 # SLWS ESP32 + PN532 BLE bridge
 
+For the new student slot-start flow, follow **../START-HERE.md** and flash the updated **slws_secure_controller** sketch. Its `verified_start_v1` capability adds signed PN532 scan proofs and requires a server-approved `verification_complete` command before relay activation. The legacy bridge described below does not implement relay verification.
+
 This is the BLE-first hardware foundation for Smart Laundry. The ESP32 advertises as `SLWS-ESP32`; a nearby Android/Windows Chromium browser can connect through the deployed SLWS site and request a physical NFC scan.
 
 For the complete relay controller use `slws_secure_controller/slws_secure_controller.ino`. It keeps the reservation schedule on the SD card, requires a DS3231 clock, validates NFC-card HMACs during the first 10 minutes of a booked slot, and switches the relay off at slot end.

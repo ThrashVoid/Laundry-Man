@@ -32,7 +32,7 @@ window.SLWSBluetooth = (() => {
     if (waiter) {
       clearTimeout(waiter.timer); pending.delete(key);
       if (payload.type==='error' || payload.type==='nfc_timeout') waiter.reject(new Error(payload.message || 'Controller operation failed.'));
-      else if (payload.type!==waiter.type) waiter.reject(new Error('Unexpected controller response.'));
+      else if (!(Array.isArray(waiter.type) ? waiter.type : [waiter.type]).includes(payload.type)) waiter.reject(new Error('Unexpected controller response.'));
       else waiter.resolve(payload);
     }
     emit('message',payload);
@@ -84,6 +84,9 @@ window.SLWSBluetooth = (() => {
     return exchange({type:'nfc_scan'},'nfc_result',20000);
   }
   const setClock=clock=>exchange({type:'clock_set',...clock},'clock_set');
+  const scanForBooking=bookingID=>exchange({type:'start_scan',bookingID},'start_scan_result',20000);
+  const completeVerification=authorization=>exchange({...authorization,type:'verification_complete'},'relay_started',20000);
+  const startStatus=bookingID=>exchange({type:'start_status',bookingID},['relay_started','start_idle']);
   async function syncSchedule(packet) {
     if (packet?.version!==2 || !packet.signature) throw new Error('Protocol 2 signed schedule required.');
     const {signature,...unsigned}=packet, raw=JSON.stringify(unsigned), size=160,total=Math.ceil(raw.length/size);
@@ -97,5 +100,5 @@ window.SLWSBluetooth = (() => {
   async function pullHardwareEvents() { return (await exchange({type:'read_events'},'event_batch',30000)).events || []; }
   const acknowledgeEvents=ack=>exchange({type:'ack_events',...ack},'events_acked',30000);
   function disconnect() { if(device?.gatt?.connected)device.gatt.disconnect(); handleDisconnect(); }
-  return {SERVICE_UUID,CHARACTERISTICS,supported,currentState,connect,disconnect,identify,scanNfcCard,setClock,syncSchedule,pullHardwareEvents,acknowledgeEvents};
+  return {SERVICE_UUID,CHARACTERISTICS,supported,currentState,connect,disconnect,identify,scanNfcCard,scanForBooking,completeVerification,startStatus,setClock,syncSchedule,pullHardwareEvents,acknowledgeEvents};
 })();

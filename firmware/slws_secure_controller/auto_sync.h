@@ -11,7 +11,8 @@ constexpr bool RELAY_ACTIVE_LOW = true;
 constexpr size_t MAX_PACKET_BYTES = 32768;
 struct Reservation {
   String id, machine, hash;
-  uint32_t start=0, end=0, deadline=0, offAtMillis=0;
+  uint32_t start=0, end=0, deadline=0, offAtMillis=0, startedAt=0;
+  String startNonce;
   bool active=false, used=false, finished=false;
 };
 Reservation entries[80]; int entryCount=0;
@@ -22,6 +23,9 @@ int expected=0, received=0;
 bool sdReady=false, readerReady=false, rtcPresent=false, rtcReady=false, manualScan=false;
 uint32_t scanStarted=0;
 String scanRequestId;
+String startBooking, startNonce, startHash, startRevision;
+uint32_t challengeAt=0;
+bool startScan=false;
 Preferences prefs; QueueHandle_t commandQueue;
 Adafruit_PN532 nfc(PN532_IRQ,PN532_RESET); RTC_DS3231 rtc;
 BLECharacteristic *response=nullptr;
@@ -106,7 +110,7 @@ bool install(const String &raw,const String &signature,bool persist) {
     for(int j=0;j<entryCount;j++)if(entries[j].id==e.id){
       // Never extend or retarget an active relay when a refreshed schedule arrives.
       if(entries[j].active&&(entries[j].machine!=e.machine||entries[j].end!=e.end||entries[j].hash!=e.hash))valid=false;
-      e.active=entries[j].active;e.used=e.used||entries[j].used;e.finished=entries[j].finished;e.offAtMillis=entries[j].offAtMillis;
+      e.active=entries[j].active;e.used=e.used||entries[j].used;e.finished=entries[j].finished;e.offAtMillis=entries[j].offAtMillis;e.startedAt=entries[j].startedAt;e.startNonce=entries[j].startNonce;
     }
   }
   if(!valid){delete[] next;return false;}
@@ -132,6 +136,7 @@ void loadSnapshot() {
 }
 void info() {
   DynamicJsonDocument d(768);d["type"]="device_info";d["protocol"]=2;d["capabilities"][0]="auto_sync_v1";
+  d["capabilities"][1]="verified_start_v1";
   d["deviceId"]=deviceId;d["readerReady"]=readerReady;d["sdReady"]=sdReady;d["rtcReady"]=rtcReady;
   d["epoch"]=rtcReady?rtc.now().unixtime():0;d["revision"]=installedRevision;d["relaysEnabled"]=RELAY_OUTPUTS_ENABLED;
   d["proof"]=hmacFor("installed|"+deviceId+"|"+installedRevision,HARDWARE_SYNC_SECRET);reply(d);
@@ -157,11 +162,57 @@ void acknowledge(JsonDocument &d) {
   if(!ok||!replaceFile("/pending.tmp","/pending-events.ndjson","/pending.bak")){error("Could not acknowledge SD log");return;}
   result("events_acked");
 }
+Reservation *findBooking(const String &id) {
+  for(int i=0;i<entryCount;i++)if(entries[i].id==id)return &entries[i];return nullptr;
+}
+bool startReady(Reservation *e) {
+  if(!e||!RELAY_OUTPUTS_ENABLED||!readerReady||!sdReady||!rtcReady||!configured(HARDWARE_SYNC_SECRET)||!configured(NFC_HMAC_SECRET))return false;
+  uint32_t now=rtc.now().unixtime();
+  if(e->active||e->used||e->finished||now<e->start||now>=e->deadline||now>=expiresAt)return false;
+  for(int i=0;i<entryCount;i++)if(entries[i].active&&entries[i].machine==e->machine)return false;
+  return true;
+}
+void relayReceipt(const Reservation &e) {
+  DynamicJsonDocument r(768);r["type"]="relay_started";r["deviceId"]=deviceId;r["bookingID"]=e.id;r["machineID"]=e.machine;
+  r["nonce"]=e.startNonce;r["startedAt"]=e.startedAt;
+  r["proof"]=hmacFor("started|"+deviceId+"|"+e.id+"|"+e.machine+"|"+e.startNonce+"|"+String(e.startedAt),HARDWARE_SYNC_SECRET);reply(r);
+}
+void verifyAndStart(JsonDocument &d) {
+  Reservation *e=findBooking(d["bookingID"]|"");
+  String nonce=d["nonce"]|"",hash=d["nfcHash"]|"",revision=d["revision"]|"";
+  uint32_t until=d["expiresAt"]|0U,end=d["end"]|0U;
+  String signedValue="start|"+deviceId+"|"+String(d["bookingID"]|"")+"|"+String(d["machineID"]|"")+"|"+revision+"|"+nonce+"|"+hash+"|"+String(end)+"|"+String(until);
+  if(!configured(HARDWARE_SYNC_SECRET)||String(d["deviceId"]|"")!=deviceId||String(d["signature"]|"")!=hmacFor(signedValue,HARDWARE_SYNC_SECRET)){error("Start approval is not authentic");return;}
+  // A retry of the same successful command returns its receipt without switching again.
+  if(e&&e->active&&e->startNonce==nonce&&nonce.length()){relayReceipt(*e);return;}
+  if(!startReady(e)){error("Slot is closed, already used, or controller is not ready. Ask the admin to sync it.");return;}
+  uint32_t now=rtc.now().unixtime();
+  if(startBooking!=e->id||!nonce.length()||nonce!=startNonce||hash!=startHash||hash!=e->hash||revision!=installedRevision||revision!=startRevision||String(d["machineID"]|"")!=e->machine||end!=e->end||now>=until||until>now+30||until>e->deadline||millis()-challengeAt>=60000){error("Start approval expired or does not match the tapped card. Scan again.");return;}
+  if(!appendLine("/used-bookings.txt",e->id)){error("Could not save start record; relay remains off");return;}
+  e->used=true;
+  // Recheck time after SD writes before energizing an output.
+  now=rtc.now().unixtime();
+  if(now>=until||now>=e->deadline||now>=expiresAt){error("Start approval expired during storage; relay remains off");return;}
+  e->startedAt=now;e->startNonce=nonce;e->active=true;e->offAtMillis=millis()+(e->end-now)*1000;
+  output(e->machine,true);startNonce="";startBooking="";
+  // Log an actual output activation, never a scan or an unexecuted approval.
+  if(!logEvent("booking_activated",*e)||!sdReady){output(e->machine,false);e->active=false;e->finished=true;error("Relay stopped because its event could not be saved. Ask the admin to inspect storage.");return;}
+  checkRelays();
+  if(!e->active){error("The relay has stopped; ask the admin to sync controller events.");return;}
+  relayReceipt(*e);
+}
 void processCommand(const String &raw) {
   DynamicJsonDocument d(4096);if(deserializeJson(d,raw)){requestId="";error("Malformed command");return;}
   requestId=d["requestId"]|"";String type=d["type"]|"";
   if(type=="identify"){info();return;}
-  if(type=="nfc_scan"){if(!readerReady||manualScan){error("Reader unavailable or busy");return;}manualScan=true;scanStarted=millis();scanRequestId=requestId;return;}
+  if(type=="start_status") {Reservation *e=findBooking(d["bookingID"]|"");if(e&&e->active&&e->startNonce.length())relayReceipt(*e);else result("start_idle");return;}
+  if(type=="verification_complete"){verifyAndStart(d);return;}
+  if(type=="start_scan") {
+    Reservation *e=findBooking(d["bookingID"]|"");
+    if(manualScan||startScan||!startReady(e)){error("Slot is closed or controller is not ready. Ask the admin to sync the schedule and clock.");return;}
+    startNonce="";startHash="";startBooking=e->id;startRevision=installedRevision;startScan=true;scanStarted=millis();scanRequestId=requestId;return;
+  }
+  if(type=="nfc_scan"){if(!readerReady||manualScan||startScan){error("Reader unavailable or busy");return;}manualScan=true;startNonce="";scanStarted=millis();scanRequestId=requestId;return;}
   if(type=="clock_set") {
     uint32_t epoch=d["epoch"]|0U;
     if(!rtcPresent||epoch<1767225600UL||epoch<lastSignedClock||!configured(HARDWARE_SYNC_SECRET)||String(d["signature"]|"")!=hmacFor("clock|"+deviceId+"|"+String(epoch),HARDWARE_SYNC_SECRET)){error("Clock update not authorized");return;}
@@ -196,17 +247,21 @@ class Connections:public BLEServerCallbacks {
 };
 void scan() {
   if(!readerReady)return;
-  if(manualScan&&millis()-scanStarted>15000){requestId=scanRequestId;manualScan=false;error("No NFC tag detected");return;}
-  if(!manualScan&&(!configured(NFC_HMAC_SECRET)||!rtcReady||!sdReady||rtc.now().unixtime()>=expiresAt))return;
-  uint8_t uid[7],len=0;if(!nfc.readPassiveTargetID(PN532_MIFARE_ISO14443A,uid,&len,25))return;
+  if((manualScan||startScan)&&millis()-scanStarted>15000){requestId=scanRequestId;manualScan=false;startScan=false;error("No NFC tag detected. Tap your card and retry.");return;}
+  // Card enrolment and booking activation are separate explicit BLE requests.
+  if(!manualScan&&!startScan)return;
+  uint8_t uid[10],len=0;if(!nfc.readPassiveTargetID(PN532_MIFARE_ISO14443A,uid,&len,25))return;
+  if(len!=4&&len!=7&&len!=10){requestId=scanRequestId;manualScan=false;startScan=false;error("Unsupported NFC UID");return;}
   String raw;for(int i=0;i<len;i++){if(uid[i]<16)raw+='0';raw+=String(uid[i],HEX);}raw.toUpperCase();
   if(manualScan){manualScan=false;requestId=scanRequestId;StaticJsonDocument<192>d;d["type"]="nfc_result";d["uid"]=raw;reply(d);return;}
-  uint32_t now=rtc.now().unixtime();String hash=hmacFor(raw,NFC_HMAC_SECRET);
-  for(int i=0;i<entryCount;i++){Reservation&e=entries[i];if(e.used||e.finished||e.active||now<e.start||now>=e.deadline||e.hash!=hash)continue;
-    bool busy=false;for(int j=0;j<entryCount;j++)if(entries[j].active&&entries[j].machine==e.machine)busy=true;if(busy)return;
-    if(!appendLine("/used-bookings.txt",e.id))return;e.used=true;if(!logEvent("booking_activated",e))return;
-    e.active=true;e.offAtMillis=millis()+(e.end-now)*1000;output(e.machine,true);return;
-  }
+  startScan=false;requestId=scanRequestId;Reservation *e=findBooking(startBooking);
+  if(!startReady(e)||startRevision!=installedRevision){error("Slot or schedule changed. Try again.");return;}
+  startHash=hmacFor(raw,NFC_HMAC_SECRET);
+  if(startHash!=e->hash){startNonce="";error("Wrong card. Tap the card linked to this booking.");return;}
+  char nonce[33];snprintf(nonce,sizeof(nonce),"%08lx%08lx%08lx%08lx",(unsigned long)esp_random(),(unsigned long)esp_random(),(unsigned long)esp_random(),(unsigned long)esp_random());
+  startNonce=nonce;challengeAt=millis();uint32_t scannedAt=rtc.now().unixtime();
+  DynamicJsonDocument d(1024);d["type"]="start_scan_result";d["deviceId"]=deviceId;d["bookingID"]=e->id;d["revision"]=installedRevision;d["nonce"]=startNonce;d["uid"]=raw;d["scannedAt"]=scannedAt;
+  d["proof"]=hmacFor("scan|"+deviceId+"|"+e->id+"|"+installedRevision+"|"+startNonce+"|"+raw+"|"+String(scannedAt),HARDWARE_SYNC_SECRET);reply(d);
 }
 void setup() {
   Serial.begin(115200);Wire.begin(21,22);commandQueue=xQueueCreate(4,sizeof(char*));
@@ -221,7 +276,7 @@ void setup() {
   BLEService *service=server->createService(SERVICE_UUID);BLECharacteristic *command=service->createCharacteristic(COMMAND_UUID,BLECharacteristic::PROPERTY_WRITE);command->setCallbacks(new Commands());
   response=service->createCharacteristic(RESPONSE_UUID,BLECharacteristic::PROPERTY_NOTIFY|BLECharacteristic::PROPERTY_READ);response->addDescriptor(new BLE2902());
   service->start();BLEAdvertising *ad=BLEDevice::getAdvertising();ad->addServiceUUID(SERVICE_UUID);ad->start();
-  Serial.println("SLWS auto-sync protocol 2; UTC RTC; relay outputs disabled until commissioned.");
+  Serial.println(RELAY_OUTPUTS_ENABLED?"SLWS protocol 2: verified NFC start; relay outputs enabled":"SLWS protocol 2: relay outputs disabled");
 }
 void loop() {
   checkRelays();char *raw=nullptr;if(xQueueReceive(commandQueue,&raw,0)==pdTRUE){processCommand(String(raw));free(raw);}

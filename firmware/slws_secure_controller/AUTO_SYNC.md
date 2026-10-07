@@ -1,5 +1,7 @@
 # Nearby admin automatic sync — protocol 2
 
+**Student start update:** See `../../START-HERE.md`. Admin sync still installs the schedule and clock; the updated firmware now waits for a student-requested PN532 scan and a signed server approval before starting a relay. New starts require browser internet access. Signed start-scan proofs are implemented; the separate NFC enrolment flow retains its existing limitations.
+
 ## What this implementation does
 
 After a server-verified admin opens the admin page and pairs the controller, the browser checks every 15 seconds. It uploads up to 16 pending hardware events, receives a signed schedule, acknowledges saved events, and writes changed schedules to SD. The server records an installation only after a signed controller receipt. Unchanged schedules are not rewritten. Failed operations retry after 30–120 seconds; Pause stops further operations. Expired admin sessions require signing in again.

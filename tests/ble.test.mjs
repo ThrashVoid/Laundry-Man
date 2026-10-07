@@ -49,3 +49,15 @@ test('wrong chunk acknowledgement prevents schedule commit',async()=>{
   assert.ok(!f.commands.some(c=>c.type==='schedule_commit'));f.ble.disconnect();
 });
 
+test('booking scan, signed approval and retry status travel over fragmented BLE',async()=>{
+  const f=fixture();await f.ble.connect();
+  f.setReply(payload=> payload.type==='start_scan' ? {type:'start_scan_result',bookingID:payload.bookingID,nonce:'b'.repeat(32),proof:'a'.repeat(64)} :
+    payload.type==='verification_complete' ? {type:'relay_started',bookingID:payload.bookingID} : {type:'start_idle'});
+  const scan=await f.ble.scanForBooking('BK1');assert.equal(scan.bookingID,'BK1');
+  const token={bookingID:'BK1',signature:'c'.repeat(64),nonce:scan.nonce};
+  assert.equal((await f.ble.completeVerification(token)).type,'relay_started');
+  assert.equal((await f.ble.startStatus('BK1')).type,'start_idle');
+  const command=f.commands.find(c=>c.type==='verification_complete');assert.equal(command.signature,token.signature);
+  assert.ok(f.chunks.every(n=>n<=20));f.ble.disconnect();
+});
+

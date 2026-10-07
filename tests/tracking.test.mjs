@@ -19,7 +19,7 @@ test('maps confirmed, active and complete bookings to lifecycle steps', () => {
 test('surfaces NFC deadlines and ready-to-scan alerts', () => {
   const needsCard = {...base,nfcRequired:true,nfcDeadline:'2026-09-16T06:20:00Z'};
   assert.equal(tracking.alertsFor([needsCard], 0)[0].title, 'NFC action required');
-  const readyAt = new Date('2026-09-16T06:25:00Z').getTime();
+  const readyAt = new Date('2026-09-16T06:30:00Z').getTime();
   assert.equal(tracking.alertsFor([base], readyAt)[0].title, 'Your slot is ready');
 });
 

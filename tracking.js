@@ -58,8 +58,9 @@
       detail: booking.nfcDeadline ? `Link NFC before ${new Date(booking.nfcDeadline).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}.` : 'Link NFC before the reservation deadline.',
       activeStep: 0, steps
     };
-    if (minutes > 10) return { state: 'scheduled', title: 'Booking confirmed', detail: `Starts in about ${minutes} minutes on ${booking.machineID}.`, activeStep: 1, steps };
-    return { state: 'ready', title: 'Ready to start', detail: `Scan your linked card at ${booking.machineID} now.`, activeStep: 2, steps };
+    if (now < begins) return { state: 'scheduled', title: 'Booking confirmed', detail: `Starts in about ${Math.max(1, minutes)} minutes on ${booking.machineID}.`, activeStep: 1, steps };
+    if (now >= begins + 600000) return { state: 'stale', title: 'Start window closed', detail: 'The 10-minute start window has ended. Refresh for the latest controller status.', activeStep: 2, steps };
+    return { state: 'ready', title: 'Ready to start', detail: `Connect Bluetooth and tap your linked card on the PN532 reader for ${booking.machineID}.`, activeStep: 2, steps };
   }
 
   function alertsFor(bookings, now = Date.now()) {
