@@ -1,66 +1,116 @@
-/* Booking start coordinator. The server and controller authorize every start. */
+/* Explicit, recoverable NFC start coordinator. Backend state owns the session. */
 (function (root) {
-  const startTime = booking => Date.parse(`${String(booking.date).slice(0,10)}T${String(booking.time).slice(0,5)}:00+05:30`);
-  const isOpen = (booking, now) => booking.status === 'Confirmed' && !booking.nfcRequired && now >= startTime(booking) && now < startTime(booking) + 600000;
-  root.createSlotStart = function ({ ble, api, onState, onStarted = () => {}, now = Date.now }) {
-    let bookings = [], selected = null, busy = false, last = null;
-    const receipts = new Map(), attempted = new Set(), completed = new Set();
-    const publish = (status, message) => { last = { status, message, booking: selected, busy }; onState(last); };
-    async function confirm(receipt) {
-      receipts.set(receipt.bookingID, receipt);
+  const starts = b => Date.parse(`${String(b.date).slice(0,10)}T${String(b.time).slice(0,5)}:00+05:30`);
+  const open = (b,t) => b.status==='Confirmed' && !b.nfcRequired && t>=starts(b) && t<starts(b)+600000;
+  root.createSlotStart = function ({ble,api,onState,onStarted=()=>{},now=Date.now}) {
+    let bookings=[],selected=null,busy=false,last=null,session=null,abort=null,cancelled=false;
+    let receipt=null,cancelTask=null;
+    function publish(status,message) {
+      last={status,message,booking:selected,session,busy,cancellable:busy&&['connecting','scanning'].includes(status)};
+      onState(last);
+    }
+    async function confirm(value) {
+      receipt=value;
       try {
-        await api.confirmStart(receipt.bookingID, receipt);
-        receipts.delete(receipt.bookingID); completed.add(receipt.bookingID);
-        publish('started', `${receipt.machineID}: verification complete. ESP32 confirmed the relay started.`);
-        await onStarted(receipt);
-      } catch {
-        publish('sync-pending', `${receipt.machineID}: ESP32 confirmed the relay started, but the website update failed. Tap Retry status update.`);
-      }
+        const result=await api.confirmStart(selected.bookingID,value);
+        session=result.session; selected={...selected,status:session?.state==='completed'?'Completed':'Active',cycleSession:session}; receipt=null;
+        publish(session?.state==='completed'?'complete':'started',session?.state==='completed'?'The controller confirmed the cycle has stopped.':'NFC VERIFIED ✓ · MACHINE UNLOCKED ✓ · CYCLE STARTED ✓');
+        await onStarted(value);
+      } catch(error) { publish('sync-pending','The ESP32 acknowledged the start, but the website update is pending. Retry status update. '+error.message); }
+    }
+    async function cancelReader() {
+      if(cancelTask) return cancelTask;
+      cancelled=true; abort?.abort();
+      if (!session || !selected) return;
+      cancelTask=(async()=>{
+      try {
+        await ble.cancelStartScan(selected.bookingID,session.sessionID);
+        const result=await api.startSession('cancel',selected.bookingID,{sessionID:session.sessionID});
+        session=result.session;
+        publish('cancelled','NFC reading cancelled. The machine has not been authorized to start.');
+      } catch(error) { publish('recovery','Reader cancellation could not be confirmed. Recover machine status. '+error.message); }
+      })();
+      try { await cancelTask; } finally {cancelTask=null;}
     }
     async function start() {
       if (busy || !selected) return;
-      const booking = selected;
-      if (!receipts.has(booking.bookingID) && !attempted.has(booking.bookingID) && !isOpen(booking, now())) { tick(); return; }
-      busy = true; attempted.add(booking.bookingID);
+      const booking=selected;
+      if (!session && !receipt && !open(booking,now())) { tick(); return; }
+      busy=true; cancelled=false; abort=new AbortController();
       try {
-        if (receipts.has(booking.bookingID)) { await confirm(receipts.get(booking.bookingID)); return; }
-        publish('connecting', 'Select the SLWS ESP32 in the Bluetooth chooser.');
-        // This call must happen before any other await to preserve the button gesture.
+        if (receipt) { await confirm(receipt); return; }
+        publish('connecting','Connect to the ESP32 for '+booking.machineID+'.');
+        // Keep the chooser directly within the user's click gesture.
         await ble.connect();
-        const info = ble.currentState();
-        if (!info.capabilities?.includes('verified_start_v1')) throw new Error('Update the ESP32 with the included secure controller firmware first.');
-        if (!info.readerReady || !info.sdReady || !info.rtcReady || !info.relaysEnabled) throw new Error('Controller is not ready. Ask the admin to check the reader, SD card, clock, and relay settings.');
-        // Recover a lost start response without activating the relay a second time.
-        const previous = await ble.startStatus(booking.bookingID);
-        let receipt = previous;
-        if (previous.type !== 'relay_started') {
-          if (!isOpen(booking, now())) throw new Error('The slot start window has closed.');
-          publish('scanning', `Tap your linked NFC card on the PN532 reader for ${booking.machineID}. You have 15 seconds.`);
-          const scan = await ble.scanForBooking(booking.bookingID);
-          publish('verifying', 'Card detected. Verifying your booking…');
-          const { authorization } = await api.verifyNfc(booking.bookingID, scan);
-          publish('starting', 'Card verified. Waiting for ESP32 to confirm the relay start…');
-          receipt = await ble.completeVerification(authorization);
+        if (cancelled) return;
+        const info=await ble.identify();
+        if (!info.capabilities?.includes('verified_start_v2')) throw new Error('Update and sync the ESP32 firmware for secure NFC sessions first.');
+        if (!info.readerReady || !info.sdReady || !info.rtcReady || !info.relaysEnabled) throw new Error('Controller is not ready. Ask the administrator to check its reader, storage, clock and relay configuration.');
+        const saved=await api.startSession('status',booking.bookingID);
+        session=saved.session;
+        if (cancelled) { if(session?.state==='scanning') await cancelReader(); return; }
+        if (session && ['running','completed'].includes(session.state)) {
+          publish(session.state==='running'?'started':'complete',session.state==='running'?'NFC VERIFIED ✓ · Washing cycle started':'Cycle completed.');
+          await onStarted(session); return;
         }
-        if (receipt.bookingID !== booking.bookingID || receipt.machineID !== booking.machineID || receipt.deviceId !== info.deviceId) throw new Error('Controller returned a receipt for a different booking or device.');
-        await confirm(receipt);
-      } catch (error) { publish('error', `${error.message} If the relay may have started, reconnect and retry to check its status.`); }
-      finally { busy = false; if (last) onState({ ...last, busy }); }
+        if (session?.state==='authorized') {
+          publish('recovering','Recovering the controller acknowledgement. No new NFC scan will start.');
+          const previous=await ble.startStatus(booking.bookingID,session.sessionID);
+          if (previous.type==='relay_started') { await confirm(previous); return; }
+          if (saved.authorization?.expiresAt*1000>now()) {
+            publish('starting','NFC VERIFIED ✓ · Waiting for machine start acknowledgement…');
+            await confirm(await ble.completeVerification(saved.authorization)); return;
+          }
+          const recovered=await api.startSession('recover',booking.bookingID,{sessionID:session.sessionID,idle:previous});
+          session=recovered.session;
+          publish('error','Unable to start machine. The controller confirmed it is idle. Please try again.'); return;
+        }
+        if (session?.state==='scanning') {
+          await ble.cancelStartScan(booking.bookingID,session.sessionID);
+          await api.startSession('cancel',booking.bookingID,{sessionID:session.sessionID});
+        }
+        if (!open(booking,now())) throw new Error('Your slot start window is closed.');
+        const begun=await api.startSession('begin',booking.bookingID,{controller:info});
+        session=begun.session;
+        if (cancelled) { await cancelReader(); return; }
+        publish('scanning','Waiting for NFC card... Tap your NFC card on the machine. Reading times out after 25 seconds.');
+        const scan=await ble.scanForBooking(booking.bookingID,session.sessionID,abort.signal);
+        if (cancelled) return;
+        publish('verifying','VERIFYING NFC... Checking your account, booking and machine.');
+        const verified=await api.verifyNfc(booking.bookingID,scan);
+        session={...session,state:'authorized'};
+        publish('starting','NFC VERIFIED ✓ · Waiting for machine start acknowledgement…');
+        const value=await ble.completeVerification(verified.authorization);
+        if (value.bookingID!==booking.bookingID || value.machineID!==booking.machineID || value.sessionID!==session.sessionID || value.deviceId!==info.deviceId) throw new Error('Start acknowledgement belongs to a different machine or session.');
+        await confirm(value);
+      } catch(error) {
+        if (cancelled || error.name==='AbortError') return;
+        // A timeout during verification might have committed authorization.
+        // Keep the session for backend/controller recovery; never scan blindly.
+        publish('error','NFC VERIFICATION FAILED · '+error.message+' Reconnect to recover the latest status before retrying.');
+      } finally {
+        if(cancelTask) await cancelTask;
+        busy=false; abort=null;
+        if (last) onState({...last,busy:false,cancellable:false});
+        if(cancelled && last?.status==='connecting') publish('cancelled','NFC reading cancelled.');
+      }
     }
     function tick() {
       if (busy) return;
-      const pending = bookings.find(b => receipts.has(b.bookingID));
-      const recovery = last?.status === 'error' && selected && attempted.has(selected.bookingID) && now() < startTime(selected)+3600000 ? selected : null;
-      const next = pending || bookings.filter(b => isOpen(b, now()) && !completed.has(b.bookingID)).sort((a,b) => startTime(a)-startTime(b))[0] || recovery;
-      if (!next) {
-        if (last?.status === 'started' && selected && now() < startTime(selected)+3600000) return;
-        selected = null; publish('hidden', ''); return;
+      const recoverable=b=>b.cycleSession&&['scanning','authorized','running'].includes(b.cycleSession.state);
+      const next=(receipt&&bookings.find(b=>b.bookingID===receipt.bookingID)) || bookings.find(b=>b.status==='Active') || bookings.find(recoverable) ||
+        bookings.filter(b=>b.status==='Confirmed' && starts(b)+600000>now()).sort((a,b)=>starts(a)-starts(b))[0];
+      if(!next) { selected=null;session=null;publish('hidden','');return; }
+      const changed=selected?.bookingID!==next.bookingID;
+      selected=next;
+      if(changed || next.cycleSession?.state==='running' || next.status==='Active') {
+        session=next.cycleSession||null;
+        if(next.status==='Active'||session?.state==='running') {publish('started','NFC VERIFIED ✓ · MACHINE UNLOCKED ✓ · CYCLE STARTED ✓');return;}
+        if(session&&['scanning','authorized'].includes(session.state)) {publish('recovery','A previous NFC start session is pending. Reconnect to recover its status.');return;}
       }
-      if (selected?.bookingID === next.bookingID) { selected = next; return; }
-      selected = next;
-      publish('ready', `${next.machineID}: your slot is open. Connect Bluetooth, then tap your linked card on the PN532 reader.`);
-      if (ble.currentState().connected && !attempted.has(next.bookingID)) void start();
+      if(!open(next,now())) {publish('scheduled',next.nfcRequired?'Link your NFC card before the reservation deadline.':`SLOT NOT ACTIVE · Starts in ${Math.max(0,Math.ceil((starts(next)-now())/1000))} seconds.`);return;}
+      if(changed || !last || ['scheduled','hidden'].includes(last.status)) publish('ready','READY TO START · Your slot is open. Press START READING NFC, then tap your card.');
     }
-    return { start, tick, update(items) { bookings = items || []; tick(); } };
+    return {start,cancel:cancelReader,tick,update(items){bookings=items||[];tick();}};
   };
-})(typeof window === 'undefined' ? globalThis : window);
+})(typeof window==='undefined'?globalThis:window);

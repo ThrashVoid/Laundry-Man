@@ -22,7 +22,7 @@ function fixture(){
     if(buffer.endsWith('\n')){const payload=JSON.parse(buffer);buffer='';commands.push(payload);const result=reply(payload);if(result)deliver({...result,requestId:payload.requestId});}}};
   const response={addEventListener:(name,fn)=>notify=fn,startNotifications:async()=>{}};
   const context=vm.createContext({window:{dispatchEvent:e=>events.push(e)},navigator:{bluetooth:{requestDevice:async()=>device}},
-    TextEncoder,TextDecoder,setTimeout,clearTimeout,CustomEvent:class{constructor(type,options){this.type=type;this.detail=options.detail;}}});
+    TextEncoder,TextDecoder,DOMException,setTimeout,clearTimeout,CustomEvent:class{constructor(type,options){this.type=type;this.detail=options.detail;}}});
   vm.runInContext(source,context);
   return{ble:context.window.SLWSBluetooth,chunks,commands,device,deliver,setReply:fn=>reply=fn};
 }
@@ -60,4 +60,12 @@ test('booking scan, signed approval and retry status travel over fragmented BLE'
   const command=f.commands.find(c=>c.type==='verification_complete');assert.equal(command.signature,token.signature);
   assert.ok(f.chunks.every(n=>n<=20));f.ble.disconnect();
 });
-
+test('aborting NFC wait frees the transport for an actual cancellation command',async()=>{
+  const f=fixture();await f.ble.connect();const controller=new AbortController();let entered;
+  const started=new Promise(resolve=>entered=resolve);
+  f.setReply(payload=>{if(payload.type==='start_scan'){entered();return null;}if(payload.type==='start_cancel')return{type:'scan_cancelled'};return{type:'start_idle'};});
+  const request=f.ble.scanForBooking('BK1','S1',controller.signal);await started;controller.abort();
+  await assert.rejects(request,/cancelled/);
+  assert.equal((await f.ble.cancelStartScan('BK1','S1')).type,'scan_cancelled');
+  assert.equal(f.commands.find(c=>c.type==='start_cancel').sessionID,'S1');f.ble.disconnect();
+});

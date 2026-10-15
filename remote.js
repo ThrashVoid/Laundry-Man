@@ -21,9 +21,10 @@ window.SLWSApi = (() => {
       options.signal?.removeEventListener('abort', cancel);
     }
   };
-  const post=(url,payload)=>json(url,{method:'POST',body:JSON.stringify(payload||{})});
+  const post=(url,payload,options={})=>json(url,{...options,method:'POST',body:JSON.stringify(payload||{})});
   return {
-    verifyNfc:(bookingID,scan)=>post('/api/nfc/verify',{action:'verify',bookingID,scan}),
+    startSession:(action,bookingID,payload={},options={})=>post('/api/nfc/verify',{action,bookingID,...payload},options),
+    verifyNfc:(bookingID,scan,options={})=>post('/api/nfc/verify',{action:'verify',bookingID,scan},options),
     confirmStart:(bookingID,receipt)=>post('/api/nfc/verify',{action:'confirm',bookingID,receipt}),
     session:()=>json('/api/auth/session'), state:()=>json('/api/state'), login:(studentID,password)=>post('/api/auth/login',{studentID,password}), signup:data=>post('/api/auth/signup',data), logout:()=>post('/api/auth/logout'),
     booking:data=>post('/api/bookings',data), bookingAction:(action,data)=>post('/api/bookings',{action,...data}), bookings:(machine,date)=>json(machine&&date?`/api/bookings?machine=${encodeURIComponent(machine)}&date=${encodeURIComponent(date)}`:'/api/bookings'), nfcLink:uid=>post('/api/nfc/link',{uid}),

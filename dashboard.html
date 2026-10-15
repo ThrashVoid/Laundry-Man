@@ -72,8 +72,10 @@
         <section class="alert-panel" id="slotStartPanel" aria-labelledby="slotStartHeading" hidden>
             <div class="section-header"><div><p class="small-heading">Start your wash</p><h2 id="slotStartHeading">Your slot is ready</h2></div></div>
             <p id="slotStartMessage" role="status" aria-live="polite"></p>
-            <button class="primary-button" id="slotStartButton" type="button">Connect Bluetooth &amp; scan card</button>
-            <p>Keep this page open. Tap your card on the machine’s PN532 reader when prompted.</p>
+            <dl class="slot-start-details" id="slotStartDetails"></dl>
+            <div class="slot-start-actions"><button class="primary-button" id="slotStartButton" type="button" disabled>START READING NFC</button>
+            <button class="small-action" id="slotStartCancel" type="button" hidden>Cancel NFC reading</button></div>
+            <p id="slotStartHint">Keep this page open. Tap your card on the machine’s PN532 reader when prompted.</p>
         </section>
         <section class="alert-panel" aria-labelledby="alertHeading">
             <div class="section-header">
@@ -150,10 +152,10 @@
 
     <script src="app.js"></script>
     <script src="remote.js"></script>
-    <script src="ble.js?v=device3"></script>
+    <script src="ble.js?v=device4"></script>
     <script src="tracking.js?v=tracking4"></script>
-    <script src="slot-start.js?v=1"></script>
-    <script src="slot-start-ui.js?v=1"></script>
+    <script src="slot-start.js?v=2"></script>
+    <script src="slot-start-ui.js?v=2"></script>
     <script>
     const storedStudent = localStorage.getItem("loggedInStudent");
     if (!storedStudent) window.location.href = "index.html";
@@ -189,7 +191,7 @@
     }
 
     function displayMachines() {
-        const machines = LaundryApp.refreshMachineRuntime();
+        const machines = LaundryApp.getMachines();
         document.getElementById("availableMachines").textContent = machines.filter(machine => machine.status === "Available").length;
         document.querySelector(".machine-grid").innerHTML = machines.map(machine => {
             const bookable = !["Maintenance", "Reserved"].includes(machine.status);
@@ -205,7 +207,7 @@
         const bookingBox = document.getElementById("bookingBox");
         const bookingHistory = document.getElementById("bookingHistory");
         bookingHistory.innerHTML = studentBookings.length ? studentBookings.map(booking => {
-            const canChange = booking.status === 'Confirmed';
+            const canChange = booking.status === 'Confirmed' && SLWSTracking.startTime(booking)>Date.now();
             return `<article class="history-item"><div><strong>${esc(booking.machineID)} · ${esc(SLWSTracking.displayDate(booking.date))} at ${esc(String(booking.time).slice(0,5))}</strong><p>Token ${esc(booking.bookingID)}</p></div><span class="status-badge ${LaundryApp.statusClass(booking.status)}">${esc(booking.status)}</span><div class="history-actions">${canChange ? `<button type="button" class="small-action" onclick="rescheduleBooking('${esc(booking.bookingID)}','${esc(booking.machineID)}')">Reschedule</button><button type="button" class="logout-button" onclick="cancelBooking('${esc(booking.bookingID)}')">Cancel</button>` : ''}</div></article>`;
         }).join('') : '<div class="empty-booking"><p>Your booking history will appear here.</p></div>';
         const latest = SLWSTracking.focusBooking(studentBookings);
@@ -304,7 +306,10 @@
         document.getElementById("studentID").textContent = student.studentID;
         document.getElementById("welcomeTitle").textContent = `Welcome, ${student.name} 👋`;
         displayMachines(); displayBookings();
-      } catch {} finally { dashboardRefreshRunning = false; }
+      } catch (error) {
+        window.dispatchEvent(new Event('slws:state-unavailable'));
+        if(error.status===401) location.replace('index.html');
+      } finally { dashboardRefreshRunning = false; }
     }
     displayMachines();
     displayBookings();

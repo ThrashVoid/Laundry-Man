@@ -43,6 +43,21 @@ export async function ensureSchema() {
     await q`CREATE TABLE IF NOT EXISTS hardware_sync_state (device_id TEXT PRIMARY KEY, last_sync_at TIMESTAMPTZ, last_result TEXT, last_error TEXT, updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW())`;
     await q`ALTER TABLE hardware_sync_state ADD COLUMN IF NOT EXISTS requested_revision TEXT,
       ADD COLUMN IF NOT EXISTS installed_revision TEXT, ADD COLUMN IF NOT EXISTS last_upload_at TIMESTAMPTZ`;
+    await q`ALTER TABLE hardware_sync_state ADD COLUMN IF NOT EXISTS requested_schedule JSONB,
+      ADD COLUMN IF NOT EXISTS installed_schedule JSONB`;
+    await q`CREATE TABLE IF NOT EXISTS cycle_sessions (
+      id TEXT PRIMARY KEY, booking_id TEXT UNIQUE NOT NULL REFERENCES bookings(id),
+      user_id TEXT NOT NULL REFERENCES users(id), machine_id TEXT NOT NULL REFERENCES machines(id),
+      device_id TEXT NOT NULL, revision TEXT NOT NULL, state TEXT NOT NULL, nonce TEXT,
+      expires_at TIMESTAMPTZ NOT NULL, nfc_verified_at TIMESTAMPTZ,
+      started_at TIMESTAMPTZ, completed_at TIMESTAMPTZ, start_approval JSONB, receipt JSONB,
+      failure_reason TEXT, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )`;
+    await q`CREATE UNIQUE INDEX IF NOT EXISTS one_cycle_per_machine ON cycle_sessions(machine_id)
+      WHERE state IN ('scanning','authorized','running')`;
+    await q`CREATE UNIQUE INDEX IF NOT EXISTS one_cycle_per_user ON cycle_sessions(user_id)
+      WHERE state IN ('scanning','authorized','running')`;
+    await q`CREATE UNIQUE INDEX IF NOT EXISTS one_controller_start_nonce ON cycle_sessions(device_id,nonce) WHERE nonce IS NOT NULL`;
     await q`CREATE TABLE IF NOT EXISTS audit_events (id TEXT PRIMARY KEY, actor_id TEXT REFERENCES users(id), event_type TEXT NOT NULL, payload JSONB NOT NULL DEFAULT '{}'::jsonb, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW())`;
     await q`CREATE TABLE IF NOT EXISTS support_tickets (
       id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id), reply_email TEXT NOT NULL,

@@ -1,3 +1,10 @@
+.slot-start-details{display:flex;flex-wrap:wrap;gap:16px 28px;margin:20px 0}
+.slot-start-details dt{font-size:12px;color:#465368;margin-bottom:4px}
+.slot-start-details dd{margin:0;font-weight:650;color:#1A1D26;overflow-wrap:anywhere}
+.slot-start-actions{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
+#slotStartPanel[data-state="error"]{border-color:#f3b4bf}
+#slotStartPanel[data-state="started"]{border-color:#bcb0f6}
+#slotStartPanel button:focus-visible{outline:3px solid #6d28d9;outline-offset:3px}
 :root{
   --sl-bg:#F8F9FC;--sl-card:#FFFFFF;--sl-border:#E8ECF2;
   --sl-text:#1A1D26;--sl-muted:#596579;--sl-muted-strong:#465368;--sl-purple:#8B5CF6;

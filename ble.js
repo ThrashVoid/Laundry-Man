@@ -3,7 +3,7 @@ window.SLWSBluetooth = (() => {
   const SERVICE_UUID = 'f0d70001-0451-4000-b000-000000000001';
   const CHARACTERISTICS = { command:'f0d70003-0451-4000-b000-000000000001', response:'f0d70004-0451-4000-b000-000000000001' };
   const encoder = new TextEncoder();
-  let decoder = new TextDecoder(), device, command, response, info = null, buffer = '', serial = Promise.resolve(), nextId = 0;
+  let decoder = new TextDecoder(), device, command, response, info = null, buffer = '', serial = Promise.resolve(), writeSerial = Promise.resolve(), nextId = 0;
   const pending = new Map();
   const emit = (name, detail={}) => window.dispatchEvent(new CustomEvent('slws:ble:' + name, {detail}));
   const supported = () => Boolean(navigator.bluetooth);
@@ -38,27 +38,38 @@ window.SLWSBluetooth = (() => {
     emit('message',payload);
     if (payload.type==='relay_started' || payload.type==='events_pending') emit('events-pending',payload);
   }
-  function handleDisconnect() {
+  function handleDisconnect(event) {
+    if(event?.target && event.target!==device) return;
     command=null; response=null; info=null; buffer=''; decoder=new TextDecoder();
+    serial=Promise.resolve();writeSerial=Promise.resolve();
     failPending(new Error('Controller disconnected. Pending transfers were not confirmed.'));
     emit('disconnected', currentState());
   }
-  async function write(payload) {
+  async function writeNow(payload, target) {
     if (!currentState().connected) throw new Error('Connect to the SLWS ESP32 first.');
     const bytes=encoder.encode(JSON.stringify(payload)+'\n');
     for (let i=0;i<bytes.length;i+=20) {
-      if (!currentState().connected) throw new Error('Controller disconnected.');
-      await command.writeValueWithResponse(bytes.slice(i,i+20));
+      if (!currentState().connected || command !== target) throw new Error('Controller disconnected.');
+      await target.writeValueWithResponse(bytes.slice(i,i+20));
     }
   }
-  function exchange(payload, type, timeout=20000, bootstrap=false) {
+  function write(payload) {
+    const target=command;
+    const result=writeSerial.then(()=>writeNow(payload,target));
+    writeSerial=result.catch(()=>{}); return result;
+  }
+  function exchange(payload, type, timeout=20000, bootstrap=false, signal) {
     const run=async()=>{
+      if(signal?.aborted) throw new DOMException('NFC reading cancelled.','AbortError');
       const key=bootstrap?'identify':String(++nextId);
       if (!bootstrap) payload={...payload,requestId:key};
       return new Promise((resolve,reject)=>{
-        const timer=setTimeout(()=>{pending.delete(key);reject(new Error('Controller did not confirm '+type+'. Check firmware and Bluetooth range.'));},timeout);
-        pending.set(key,{resolve,reject,timer,type});
-        write(payload).catch(error=>{clearTimeout(timer);pending.delete(key);reject(error);});
+        const cleanup=()=>{clearTimeout(timer);signal?.removeEventListener('abort',cancel);pending.delete(key);};
+        const cancel=()=>{cleanup();reject(new DOMException('NFC reading cancelled.','AbortError'));};
+        const timer=setTimeout(()=>{cleanup();reject(new Error('Controller communication timed out. Reconnect to check machine status.'));},timeout);
+        signal?.addEventListener('abort',cancel,{once:true});
+        pending.set(key,{resolve:value=>{cleanup();resolve(value);},reject:error=>{cleanup();reject(error);},timer,type});
+        write(payload).catch(error=>{cleanup();reject(error);});
       });
     };
     const result=serial.then(run,run); serial=result.catch(()=>{}); return result;
@@ -81,12 +92,13 @@ window.SLWSBluetooth = (() => {
   async function identify() { info=await exchange({type:'identify'},'device_info'); return info; }
   async function scanNfcCard() {
     if (!currentState().connected) await connect();
-    return exchange({type:'nfc_scan'},'nfc_result',20000);
+    return exchange({type:'nfc_scan'},'nfc_result',30000);
   }
   const setClock=clock=>exchange({type:'clock_set',...clock},'clock_set');
-  const scanForBooking=bookingID=>exchange({type:'start_scan',bookingID},'start_scan_result',20000);
+  const scanForBooking=(bookingID,sessionID,signal)=>exchange({type:'start_scan',bookingID,sessionID},'start_scan_result',30000,false,signal);
+  const cancelStartScan=(bookingID,sessionID)=>exchange({type:'start_cancel',bookingID,sessionID},'scan_cancelled',10000);
   const completeVerification=authorization=>exchange({...authorization,type:'verification_complete'},'relay_started',20000);
-  const startStatus=bookingID=>exchange({type:'start_status',bookingID},['relay_started','start_idle']);
+  const startStatus=(bookingID,sessionID)=>exchange({type:'start_status',bookingID,sessionID},['relay_started','start_idle']);
   async function syncSchedule(packet) {
     if (packet?.version!==2 || !packet.signature) throw new Error('Protocol 2 signed schedule required.');
     const {signature,...unsigned}=packet, raw=JSON.stringify(unsigned), size=160,total=Math.ceil(raw.length/size);
@@ -100,5 +112,5 @@ window.SLWSBluetooth = (() => {
   async function pullHardwareEvents() { return (await exchange({type:'read_events'},'event_batch',30000)).events || []; }
   const acknowledgeEvents=ack=>exchange({type:'ack_events',...ack},'events_acked',30000);
   function disconnect() { if(device?.gatt?.connected)device.gatt.disconnect(); handleDisconnect(); }
-  return {SERVICE_UUID,CHARACTERISTICS,supported,currentState,connect,disconnect,identify,scanNfcCard,scanForBooking,completeVerification,startStatus,setClock,syncSchedule,pullHardwareEvents,acknowledgeEvents};
+  return {SERVICE_UUID,CHARACTERISTICS,supported,currentState,connect,disconnect,identify,scanNfcCard,scanForBooking,cancelStartScan,completeVerification,startStatus,setClock,syncSchedule,pullHardwareEvents,acknowledgeEvents};
 })();

@@ -5,8 +5,8 @@ This update adds the student start flow. The card is tapped on the **PN532 attac
 ## Student flow
 
 1. Keep the student dashboard open. At the booked start time, a “Your slot is ready” panel appears (checked every second while the page is active).
-2. Tap **Connect Bluetooth & scan card**, then select SLWS-ESP32. Turn on the device's Bluetooth if needed. A browser requires this tap to open its device chooser.
-3. When prompted, tap the previously linked card on the PN532 within 15 seconds.
+2. Tap **START READING NFC**, then select SLWS-ESP32. Turn on the device's Bluetooth if needed. A browser requires this tap to open its device chooser.
+3. When prompted, tap the previously linked card on the PN532 within 25 seconds, or use **Cancel NFC reading**.
 4. The server checks the logged-in student, NFC card, booking status and start window. It sends a short-lived signed `verification_complete` command through the browser to the ESP32.
 5. The ESP32 checks the signature, device, card, booking, schedule revision, nonce and time, then activates the booked machine's relay. Only its signed receipt marks the booking Active on the server.
 
@@ -24,7 +24,7 @@ The start window remains the project's existing first **10 minutes** of the slot
 ## Behavior changes and limits
 
 - This firmware requires the website's signed approval for a new relay start. An unprompted card tap no longer starts a wash from the cached schedule alone. Internet is required on the browser during verification; the ESP32 itself remains BLE-only.
-- Existing admin sync, schedule signatures, event upload, card enrolment and relay shutoff remain in use. The new capability is `verified_start_v1` on protocol 2.
+- Existing admin sync, schedule signatures, event upload, card enrolment and relay shutoff remain in use. The new capability is `verified_start_v2` on protocol 2.
 - The existing card-enrolment endpoint still accepts a UID from the browser. This update authenticates the **start scan**, but does not redesign enrolment or make UID cards resistant to cloning.
 - A signed approval is valid for at most 30 seconds. Online changes made after approval are not pushed immediately to the BLE-only controller.
 - The relay receipt confirms firmware output activation, not that the physical washer is running; this project has no current or motor sensor.
@@ -32,11 +32,15 @@ The start window remains the project's existing first **10 minutes** of the slot
 
 ## Validation
 
-Run `npm install` and `node --experimental-vm-modules --test tests/*.test.mjs`.
+Run `pnpm install --frozen-lockfile` and `pnpm test`.
 
 The automated tests cover approval signatures and expiry, wrong user/card, slot boundaries, server confirmation gates, BLE fragmentation, duplicate clicks, delayed server confirmation and lost-response recovery. These are host-side tests, not hardware tests.
 
-Firmware compilation, a live database deployment, actual browser pairing, PN532 reads and relay operation must still be validated on your hardware. Try a wrong card, retry after a disconnect, and confirm shutdown at slot end before the demo.
+The updated secure sketch compiles for the classic ESP32 with Arduino core 3.3.0 and ArduinoJson 6.21.5. Actual browser pairing, PN532 reads and relay operation must still be validated on your hardware. Try a wrong card, retry after a disconnect, and confirm shutdown at slot end before the demo.
 
 Browser gesture requirement: https://developer.chrome.com/docs/capabilities/bluetooth
 PN532 library interface: https://github.com/adafruit/Adafruit-PN532
+
+# Updated NFC session flow
+
+See [NFC start flow](docs/NFC-START-FLOW.md) for the current explicit read button, durable cycle sessions, cancellation, signed acknowledgements, and upgrade steps. Flash the `verified_start_v2` secure controller and run an administrator sync before student hardware tests.
