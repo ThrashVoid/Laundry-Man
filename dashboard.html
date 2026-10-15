@@ -74,7 +74,8 @@
             <p id="slotStartMessage" role="status" aria-live="polite"></p>
             <dl class="slot-start-details" id="slotStartDetails"></dl>
             <div class="slot-start-actions"><button class="primary-button" id="slotStartButton" type="button" disabled>START READING NFC</button>
-            <button class="small-action" id="slotStartCancel" type="button" hidden>Cancel NFC reading</button></div>
+            <button class="small-action" id="slotStartCancel" type="button" hidden>Cancel NFC reading</button>
+            <button class="small-action" id="slotStartMonitor" type="button" hidden>Reconnect live status</button></div>
             <p id="slotStartHint">Keep this page open. Tap your card on the machine’s PN532 reader when prompted.</p>
         </section>
         <section class="alert-panel" aria-labelledby="alertHeading">
@@ -154,8 +155,8 @@
     <script src="remote.js"></script>
     <script src="ble.js?v=device4"></script>
     <script src="tracking.js?v=tracking4"></script>
-    <script src="slot-start.js?v=2"></script>
-    <script src="slot-start-ui.js?v=2"></script>
+    <script src="slot-start.js?v=3"></script>
+    <script src="slot-start-ui.js?v=3"></script>
     <script>
     const storedStudent = localStorage.getItem("loggedInStudent");
     if (!storedStudent) window.location.href = "index.html";

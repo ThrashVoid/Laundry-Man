@@ -129,8 +129,8 @@ export async function confirmSession(q,user,row,receipt) {
         WHERE id=${row.machine_id} AND EXISTS(SELECT 1 FROM activated) RETURNING id
       ), logged AS (
         INSERT INTO audit_events(id,actor_id,event_type,payload)
-        SELECT ${crypto.randomUUID()},${user.id},'cycle.start_acknowledged',
-          ${JSON.stringify({userID:user.id,bookingID:row.id,machineID:row.machine_id,sessionID:session.id,deviceId:receipt.deviceId,startedAt})}::jsonb
+        SELECT ${crypto.randomUUID()},${user.id},${stopped?'cycle.completed':'cycle.start_acknowledged'},
+          ${JSON.stringify({userID:user.id,bookingID:row.id,machineID:row.machine_id,sessionID:session.id,deviceId:receipt.deviceId,startedAt,completedAt})}::jsonb
         FROM confirmed RETURNING id
       ) SELECT * FROM confirmed`
   ]);

@@ -4,7 +4,7 @@
   const open = (b,t) => b.status==='Confirmed' && !b.nfcRequired && t>=starts(b) && t<starts(b)+600000;
   root.createSlotStart = function ({ble,api,onState,onStarted=()=>{},now=Date.now}) {
     let bookings=[],selected=null,busy=false,last=null,session=null,abort=null,cancelled=false;
-    let receipt=null,cancelTask=null;
+    let receipt=null,cancelTask=null,cyclePollRunning=false,lastCyclePoll=0,monitorError='';
     function publish(status,message) {
       last={status,message,booking:selected,session,busy,cancellable:busy&&['connecting','scanning'].includes(status)};
       onState(last);
@@ -95,6 +95,46 @@
         if(cancelled && last?.status==='connecting') publish('cancelled','NFC reading cancelled.');
       }
     }
+    async function pollCycle(booking,current) {
+      const connection=ble.currentState();
+      if(cyclePollRunning || !connection.connected || connection.deviceId!==current.deviceId || now()-lastCyclePoll<15000) return;
+      cyclePollRunning=true;lastCyclePoll=now();
+      try {
+        // Status reads need no chooser and never scan a card or send START.
+        const value=await ble.startStatus(booking.bookingID,current.sessionID);
+        if(value.type!=='relay_started' || value.completedAt===undefined) return;
+        const result=await api.confirmStart(booking.bookingID,value);
+        if(result.session?.state==='completed') {
+          bookings=bookings.map(item=>item.bookingID===booking.bookingID?{...item,status:'Completed',cycleSession:result.session}:item);
+          if(selected?.bookingID===booking.bookingID) {
+            session=result.session;selected={...selected,status:'Completed',cycleSession:session};
+            publish('complete','The controller confirmed the cycle has stopped.');
+          }
+          await onStarted(value);
+        }
+      } catch {
+        // A failed status poll cannot declare completion. The backend keeps
+        // its last acknowledged state; signed SD events can recover it later.
+      } finally {cyclePollRunning=false;}
+    }
+    async function reconnect() {
+      if(busy || !selected || session?.state!=='running') return;
+      busy=true;monitorError='';
+      try {
+        publish('monitor-connecting','Reconnect to '+selected.machineID+' to resume live status. This will not start a cycle.');
+        const current=ble.currentState();
+        if(current.connected && current.deviceId!==session.deviceId) ble.disconnect();
+        await ble.connect();
+        const info=await ble.identify();
+        if(info.deviceId!==session.deviceId) throw new Error('Choose the controller assigned to this cycle.');
+        lastCyclePoll=0;await pollCycle(selected,session);
+      } catch(error) {monitorError=error.message;}
+      finally {
+        busy=false;
+        if(session?.state==='running') publish('started','NFC VERIFIED ✓ · CYCLE STARTED ✓'+(monitorError?' · Live status unavailable: '+monitorError:''));
+        else if(last) onState({...last,busy:false,cancellable:false});
+      }
+    }
     function tick() {
       if (busy) return;
       const recoverable=b=>b.cycleSession&&['scanning','authorized','running'].includes(b.cycleSession.state);
@@ -105,12 +145,16 @@
       selected=next;
       if(changed || next.cycleSession?.state==='running' || next.status==='Active') {
         session=next.cycleSession||null;
-        if(next.status==='Active'||session?.state==='running') {publish('started','NFC VERIFIED ✓ · MACHINE UNLOCKED ✓ · CYCLE STARTED ✓');return;}
+        if(next.status==='Active'||session?.state==='running') {
+          publish('started','NFC VERIFIED ✓ · MACHINE UNLOCKED ✓ · CYCLE STARTED ✓'+(monitorError?' · Live status unavailable: '+monitorError:''));
+          if(session?.state==='running') void pollCycle(next,session);
+          return;
+        }
         if(session&&['scanning','authorized'].includes(session.state)) {publish('recovery','A previous NFC start session is pending. Reconnect to recover its status.');return;}
       }
       if(!open(next,now())) {publish('scheduled',next.nfcRequired?'Link your NFC card before the reservation deadline.':`SLOT NOT ACTIVE · Starts in ${Math.max(0,Math.ceil((starts(next)-now())/1000))} seconds.`);return;}
       if(changed || !last || ['scheduled','hidden'].includes(last.status)) publish('ready','READY TO START · Your slot is open. Press START READING NFC, then tap your card.');
     }
-    return {start,cancel:cancelReader,tick,update(items){bookings=items||[];tick();}};
+    return {start,cancel:cancelReader,reconnect,tick,update(items){bookings=items||[];tick();}};
   };
 })(typeof window==='undefined'?globalThis:window);

@@ -77,3 +77,18 @@ test('old firmware and wrong-machine acknowledgements fail closed',async()=>{
   const g=fixture();g.ble.completeVerification=async()=>({...g.receipt,machineID:'M02'});g.flow.update([booking]);await g.flow.start();
   assert.ok(!g.calls.includes('confirm'));assert.equal(g.states.at(-1).status,'error');
 });
+test('connected running cycle polls only status and settles a signed stop without scanning or restarting',async()=>{
+  const f=fixture(),saved={sessionID:'S1',deviceId:'SLWS-1',state:'running'};f.setConnected();
+  f.ble.startStatus=async()=>{f.calls.push('status');return{...f.receipt,completedAt:start/1000+3600};};
+  f.api.confirmStart=async()=>{f.calls.push('confirm');return{session:{...saved,state:'completed'}};};
+  f.flow.update([{...booking,status:'Active',cycleSession:saved}]);
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(f.states.at(-1).status,'complete');assert.ok(f.calls.includes('confirm'));
+  assert.ok(!f.calls.includes('scan'));assert.ok(!f.calls.includes('start'));assert.ok(!f.calls.includes('connect'));
+});
+test('refresh can reconnect a running monitor without rescanning or sending START',async()=>{
+  const f=fixture();f.flow.update([{...booking,status:'Active',cycleSession:{sessionID:'S1',deviceId:'SLWS-1',state:'running'}}]);
+  await f.flow.reconnect();assert.ok(f.calls.includes('connect'));assert.ok(f.calls.includes('status'));
+  assert.ok(!f.calls.includes('scan'));assert.ok(!f.calls.includes('start'));
+  assert.equal(f.states.at(-1).status,'started');
+});

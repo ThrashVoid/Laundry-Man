@@ -15,11 +15,11 @@ Only a signed ESP32 receipt changes the booking to `Active` (displayed as a runn
 ## Recovery and failure behavior
 
 - Refresh during reading offers explicit recovery. It stops the interrupted reader request before beginning a new session.
-- Refresh during verification fetches the persisted session. An approval that might have reached the device stays reserved; the browser checks controller status before retrying.
+- Refresh during verification fetches the persisted session. An approval that might have reached the device stays reserved; the browser checks controller status before retrying. A running cycle can use **Reconnect live status** after refresh, without another NFC scan or start command.
 - A lost start response is recovered by booking/session ID. A repeated successful command returns its original receipt without switching the output again.
 - A lost website confirmation retains the receipt for retry. Refresh can retrieve it from the connected controller while its reservation remains loaded.
 - An expired approval releases its reservation only after a fresh, signed controller idle response proves it did not start. Uncertain starts remain blocked for reconciliation.
-- The device turns outputs off at the existing slot end or on storage/clock failure. Signed controller events update completion and machine availability when the administrator's BLE sync runs. A recovered signed stop receipt can also settle completion directly.
+- The device turns outputs off at the existing slot end or on storage/clock failure. While the student's BLE connection remains open, the dashboard checks controller status every 15 seconds and settles completion from a signed stop receipt. If that page is closed or suspended, signed SD events can update completion and availability through the administrator's next BLE sync.
 - A controller reboot turns outputs off. If a used-booking record survives but its in-memory receipt does not, the UI requires administrator reconciliation rather than granting a second start.
 
 The database reuses `bookings.status`, `bookings.activated_at`, `machines.status` and `machines.running_until`. `cycle_sessions` stores durable session state and receipts; the existing `hardware_sync_state` additionally stores the requested/installed schedule binding. Schema changes are additive and run through the existing initializer. Audit events record identifiers, decisions, acknowledgements, timestamps and failure reasons without recording raw card UIDs or secrets.
